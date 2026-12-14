@@ -37,6 +37,11 @@ public class DoseLogRepositoryAdapter implements DoseLogRepository {
     }
 
     @Override
+    public int deleteByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate) {
+        return doseLogJpaRepository.deleteByScheduleIdAndScheduledDate(scheduleId, scheduledDate);
+    }
+
+    @Override
     public List<DoseLog> findAllByUserIdAndDate(Long userId, LocalDate date) {
         return doseLogJpaRepository.findAllByUserIdAndDate(userId, date);
     }

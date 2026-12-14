@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * 운영 코드(DoseLogController)에 문서용 어노테이션이 섞이지 않도록 명세는 이 인터페이스에만 적는다.
  * 주의: 여기서 ApiResponse 는 Swagger 어노테이션이고, 우리 봉투 클래스는 전체 경로로 쓴다.
  */
-@Tag(name = "복용 기록", description = "날짜별 복용 기록 조회, 복용 체크")
+@Tag(name = "복용 기록", description = "날짜별 복용 기록 조회, 복용 체크와 취소")
 public interface DoseLogApiSpec {
 
     String PATIENT_ID_DESCRIPTION = "가족이 돌보는 환자의 기록을 볼 때 그 환자의 사용자 id. 내 기록이면 비워 둔다. "
@@ -27,6 +27,8 @@ public interface DoseLogApiSpec {
             + "\"scheduledDate\": \"2026-11-01\", \"takenAt\": \"2026-11-01T14:08:11.353Z\", \"checkedBy\": 5}, \"error\": null}";
     String DOSE_LOG_LIST_EXAMPLE = "{\"success\": true, \"data\": [{\"id\": 1, \"scheduleId\": 2, "
             + "\"scheduledDate\": \"2026-11-01\", \"takenAt\": \"2026-11-01T14:08:11.353Z\", \"checkedBy\": 5}], \"error\": null}";
+
+    String UNCHECK_SUCCESS_EXAMPLE = "{\"success\": true, \"data\": null, \"error\": null}";
 
     String SCHEDULE_NOT_FOUND_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"SCHEDULE_NOT_FOUND\", "
             + "\"message\": \"복용 시간을 찾을 수 없습니다.\"}}";
@@ -59,4 +61,19 @@ public interface DoseLogApiSpec {
     com.kkobak.server.global.response.ApiResponse<DoseLogResponse> checkDose(
             @Parameter(hidden = true) Long userId,
             DoseLogCheckRequest request);
+
+    @Operation(summary = "복용 체크 취소",
+            description = "잘못 체크한 복용 기록을 되돌립니다. 그 기록을 지우므로 다시 '아직 안 먹음' 상태가 됩니다. "
+                    + "권한은 복용 체크와 같습니다 - 내 약이거나 수락된 가족으로서 돌보는 환자의 약이어야 합니다. "
+                    + "이미 취소되었거나 기록이 없어도 성공합니다(멱등). 여러 번 보내도 결과가 같습니다.")
+    @ApiResponse(responseCode = "200", description = "취소 성공 (기록이 없던 경우도 포함)",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = UNCHECK_SUCCESS_EXAMPLE)))
+    @ApiResponse(responseCode = "400", description = "복용 기간이 아닌 날짜, 또는 입력값 오류",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = OUT_OF_PERIOD_EXAMPLE)))
+    @ApiResponse(responseCode = "404", description = "없는 복용 시간 또는 남의 복용 시간",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = SCHEDULE_NOT_FOUND_EXAMPLE)))
+    com.kkobak.server.global.response.ApiResponse<Void> uncheckDose(
+            @Parameter(hidden = true) Long userId,
+            @Parameter(description = "취소할 복용 시간 id", example = "2") Long scheduleId,
+            @Parameter(description = "취소할 날짜 (yyyy-MM-dd)", example = "2026-11-01") LocalDate scheduledDate);
 }

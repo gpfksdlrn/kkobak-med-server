@@ -33,6 +33,14 @@ public class DoseLogFacade {
         return DoseLogResult.from(doseLogService.check(regimen.getId(), scheduleId, scheduledDate, actorId));
     }
 
+    // 복용 체크 취소. 체크와 같은 권한 검사를 거친다 (남의 기록은 '없음'으로 응답).
+    @Transactional
+    public void uncheckDose(Long actorId, Long scheduleId, LocalDate scheduledDate) {
+        AccessScope scope = careRelationService.getAccessScope(actorId);
+        medicationService.getAccessibleActiveRegimenByScheduleId(scope, scheduleId, scheduledDate);
+        doseLogService.uncheck(scheduleId, scheduledDate);
+    }
+
     // patientId: 가족이 돌보는 환자의 기록을 볼 때만 넣는다. 없으면 내 기록.
     @Transactional(readOnly = true)
     public List<DoseLogResult> getDoseLogs(Long actorId, Long patientId, LocalDate date) {
