@@ -31,6 +31,8 @@ class MigrationFreezeTest {
                 "edbb678f75b9eb90e882d16f990f0050f4198fb24e09cba8ef098d95e986c0a1");
         APPLIED_MIGRATION_HASHES.put("V5__create_care_relations_and_dose_checked_by.sql",
                 "21e1a94861e1bade69e590c8bceda8565d753ccb3ab82bf3530eae74b1dc19d0");
+        APPLIED_MIGRATION_HASHES.put("V6__split_regimens_from_medications.sql",
+                "e4b20705d8d7ff0a8b2f3364463e89ba25171ec6a305979ee1b9b1155aa3cb93");
     }
 
     @Test
