@@ -19,9 +19,12 @@ import com.kkobak.server.TestcontainersConfiguration;
 import com.kkobak.server.domain.doselog.DoseLog;
 import com.kkobak.server.domain.doselog.DoseLogRepository;
 import com.kkobak.server.infrastructure.doselog.DoseLogRepositoryAdapter;
+import com.kkobak.server.domain.medication.DosingType;
 import com.kkobak.server.domain.medication.MealTiming;
 import com.kkobak.server.domain.medication.Medication;
 import com.kkobak.server.domain.medication.MedicationRepository;
+import com.kkobak.server.domain.medication.Regimen;
+import com.kkobak.server.domain.medication.Schedule;
 import com.kkobak.server.domain.user.User;
 import com.kkobak.server.domain.user.UserRepository;
 import com.kkobak.server.infrastructure.user.UserRepositoryAdapter;
@@ -64,10 +67,20 @@ class MedicationRepositoryAdapterTest {
         entityManager.clear();
     }
 
+    // 기간과 복용 시간은 약이 아니라 복약 요법(Regimen)에 붙는다
     private Medication saveMedication(String name, LocalDate startDate, LocalDate endDate, LocalTime... times) {
-        Medication medication = new Medication(userId, name, "1정", MealTiming.NONE, startDate, endDate, NOW);
-        medication.replaceScheduleTimes(Arrays.asList(times), NOW);
+        Medication medication = new Medication(userId, name, "1정", MealTiming.NONE, NOW);
+        Regimen regimen = medication.addRegimen(DosingType.SCHEDULED, startDate, endDate, NOW);
+        regimen.replaceScheduleTimes(Arrays.asList(times), NOW);
         return medicationRepository.save(medication);
+    }
+
+    private Regimen regimenOf(Medication medication) {
+        return medication.getOnlyRegimen();
+    }
+
+    private List<Schedule> schedulesOf(Medication medication) {
+        return medication.getOnlyRegimen().getSchedules();
     }
 
     @Test
@@ -77,8 +90,8 @@ class MedicationRepositoryAdapterTest {
 
         Medication found = medicationRepository.findById(saved.getId()).orElseThrow();
 
-        assertThat(found.getSchedules()).hasSize(2);
-        assertThat(found.getSchedules().get(0).getTimeOfDay()).isEqualTo(LocalTime.of(8, 0));
+        assertThat(schedulesOf(found)).hasSize(2);
+        assertThat(schedulesOf(found).get(0).getTimeOfDay()).isEqualTo(LocalTime.of(8, 0));
     }
 
     @Test
@@ -93,13 +106,14 @@ class MedicationRepositoryAdapterTest {
 
         assertThat(activeMedications).extracting(Medication::getName)
                 .containsExactlyInAnyOrder("복용중", "종료일없음");
-        assertThat(activeMedications.get(0).getSchedules()).isNotEmpty();
+        assertThat(schedulesOf(activeMedications.get(0))).isNotEmpty();
     }
 
     @Test
     void 다른_사용자의_약은_조회되지_않는다() {
         Long otherUserId = userRepository.save(new User("other@example.com", "남", "sub-other", USER_CREATED_AT)).getId();
-        Medication othersMedication = new Medication(otherUserId, "남의약", null, MealTiming.NONE, TODAY, null, NOW);
+        Medication othersMedication = new Medication(otherUserId, "남의약", null, MealTiming.NONE, NOW);
+        othersMedication.addRegimen(DosingType.SCHEDULED, TODAY, null, NOW);
         medicationRepository.save(othersMedication);
         saveMedication("내약", TODAY, null, LocalTime.of(8, 0));
         flushAndClear();
@@ -111,8 +125,8 @@ class MedicationRepositoryAdapterTest {
     @Test
     void 약을_삭제하면_복용_시간과_복용_기록도_함께_삭제된다() {
         Medication saved = saveMedication("타이레놀", TODAY, null, LocalTime.of(8, 0));
-        Long scheduleId = saved.getSchedules().get(0).getId();
-        doseLogRepository.save(new DoseLog(scheduleId, TODAY, NOW));
+        Long scheduleId = schedulesOf(saved).get(0).getId();
+        doseLogRepository.save(new DoseLog(regimenOf(saved).getId(), scheduleId, TODAY, NOW));
         flushAndClear();
 
         medicationRepository.delete(medicationRepository.findById(saved.getId()).orElseThrow());
@@ -125,20 +139,21 @@ class MedicationRepositoryAdapterTest {
     @Test
     void 복용_시간을_수정해도_안_바뀐_시간의_복용_기록은_남는다() {
         Medication saved = saveMedication("타이레놀", TODAY, null, LocalTime.of(8, 0), LocalTime.of(20, 0));
-        Long morningScheduleId = saved.getSchedules().get(0).getId();
-        Long eveningScheduleId = saved.getSchedules().get(1).getId();
-        doseLogRepository.save(new DoseLog(morningScheduleId, TODAY, NOW));
-        doseLogRepository.save(new DoseLog(eveningScheduleId, TODAY, NOW));
+        Long regimenId = regimenOf(saved).getId();
+        Long morningScheduleId = schedulesOf(saved).get(0).getId();
+        Long eveningScheduleId = schedulesOf(saved).get(1).getId();
+        doseLogRepository.save(new DoseLog(regimenId, morningScheduleId, TODAY, NOW));
+        doseLogRepository.save(new DoseLog(regimenId, eveningScheduleId, TODAY, NOW));
         flushAndClear();
 
         // 20:00 을 빼고 12:30 을 추가한다. 08:00 은 그대로.
         Medication found = medicationRepository.findById(saved.getId()).orElseThrow();
-        found.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0), LocalTime.of(12, 30)), NOW);
+        regimenOf(found).replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0), LocalTime.of(12, 30)), NOW);
         medicationRepository.save(found);
         flushAndClear();
 
         Medication reloaded = medicationRepository.findById(saved.getId()).orElseThrow();
-        assertThat(reloaded.getSchedules()).extracting(schedule -> schedule.getTimeOfDay())
+        assertThat(schedulesOf(reloaded)).extracting(schedule -> schedule.getTimeOfDay())
                 .containsExactly(LocalTime.of(8, 0), LocalTime.of(12, 30));
         assertThat(doseLogRepository.findByScheduleIdAndScheduledDate(morningScheduleId, TODAY)).isPresent();
         assertThat(doseLogRepository.findByScheduleIdAndScheduledDate(eveningScheduleId, TODAY)).isEmpty();
@@ -147,7 +162,7 @@ class MedicationRepositoryAdapterTest {
     @Test
     void 복용_시간_id로_그_시간이_속한_약을_찾을_수_있다() {
         Medication saved = saveMedication("타이레놀", TODAY, null, LocalTime.of(8, 0), LocalTime.of(20, 0));
-        Long eveningScheduleId = saved.getSchedules().get(1).getId();
+        Long eveningScheduleId = schedulesOf(saved).get(1).getId();
         flushAndClear();
 
         Medication found = medicationRepository.findByScheduleId(eveningScheduleId).orElseThrow();
@@ -160,8 +175,9 @@ class MedicationRepositoryAdapterTest {
     @Test
     void 다른_사용자의_약은_날짜별_복용_중_조회에서도_제외된다() {
         Long otherUserId = userRepository.save(new User("other-active@example.com", "남", "sub-other-active", USER_CREATED_AT)).getId();
-        Medication othersMedication = new Medication(otherUserId, "남의약", null, MealTiming.NONE, TODAY, null, NOW);
-        othersMedication.replaceScheduleTimes(Arrays.asList(LocalTime.of(9, 0)), NOW);
+        Medication othersMedication = new Medication(otherUserId, "남의약", null, MealTiming.NONE, NOW);
+        othersMedication.addRegimen(DosingType.SCHEDULED, TODAY, null, NOW)
+                .replaceScheduleTimes(Arrays.asList(LocalTime.of(9, 0)), NOW);
         medicationRepository.save(othersMedication);
         saveMedication("내약", TODAY, null, LocalTime.of(8, 0));
         flushAndClear();
@@ -211,8 +227,9 @@ class MedicationRepositoryAdapterTest {
     }
 
     private void saveMedicationCreatedAt(String name, Instant createdAt) {
-        Medication medication = new Medication(userId, name, null, MealTiming.NONE, TODAY, null, createdAt);
-        medication.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), createdAt);
+        Medication medication = new Medication(userId, name, null, MealTiming.NONE, createdAt);
+        medication.addRegimen(DosingType.SCHEDULED, TODAY, null, createdAt)
+                .replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), createdAt);
         medicationRepository.save(medication);
     }
 }

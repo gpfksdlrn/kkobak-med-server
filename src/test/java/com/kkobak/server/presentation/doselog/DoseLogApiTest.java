@@ -31,9 +31,11 @@ import org.springframework.web.context.WebApplicationContext;
 import com.jayway.jsonpath.JsonPath;
 import com.kkobak.server.TestcontainersConfiguration;
 import com.kkobak.server.presentation.ApiTestSupport;
+import com.kkobak.server.domain.medication.DosingType;
 import com.kkobak.server.domain.medication.MealTiming;
 import com.kkobak.server.domain.medication.Medication;
 import com.kkobak.server.domain.medication.MedicationRepository;
+import com.kkobak.server.domain.medication.Regimen;
 import com.kkobak.server.domain.user.User;
 import com.kkobak.server.domain.user.UserRepository;
 
@@ -70,9 +72,10 @@ class DoseLogApiTest extends ApiTestSupport {
     }
 
     private Long saveScheduleOf(Long userId, LocalDate startDate, LocalDate endDate) {
-        Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE, startDate, endDate, NOW);
-        medication.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), NOW);
-        return medicationRepository.save(medication).getSchedules().get(0).getId();
+        Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE, NOW);
+        Regimen regimen = medication.addRegimen(DosingType.SCHEDULED, startDate, endDate, NOW);
+        regimen.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), NOW);
+        return medicationRepository.save(medication).getOnlyRegimen().getSchedules().get(0).getId();
     }
 
     private ResultActions checkDose(Long userId, Long scheduleId, String scheduledDate) throws Exception {

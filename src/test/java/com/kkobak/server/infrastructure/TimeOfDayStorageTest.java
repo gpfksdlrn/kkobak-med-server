@@ -18,9 +18,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.kkobak.server.TestcontainersConfiguration;
+import com.kkobak.server.domain.medication.DosingType;
 import com.kkobak.server.domain.medication.MealTiming;
 import com.kkobak.server.domain.medication.Medication;
 import com.kkobak.server.domain.medication.MedicationRepository;
+import com.kkobak.server.domain.medication.Regimen;
 import com.kkobak.server.domain.user.User;
 import com.kkobak.server.domain.user.UserRepository;
 import com.kkobak.server.infrastructure.medication.MedicationRepositoryAdapter;
@@ -64,9 +66,9 @@ class TimeOfDayStorageTest {
     @Test
     void 복용_시간은_DB에_입력한_벽시계_시간_그대로_저장된다() {
         Long userId = userRepository.save(new User("tz@example.com", "시간대", "sub-tz", USER_CREATED_AT)).getId();
-        Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE,
-                LocalDate.of(2026, 11, 1), null, NOW);
-        medication.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0), LocalTime.of(20, 30)), NOW);
+        Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE, NOW);
+        Regimen regimen = medication.addRegimen(DosingType.SCHEDULED, LocalDate.of(2026, 11, 1), null, NOW);
+        regimen.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0), LocalTime.of(20, 30)), NOW);
         medicationRepository.save(medication);
         medicationRepository.flush();
 
@@ -77,17 +79,19 @@ class TimeOfDayStorageTest {
     }
 
     @Test
-    void 날짜와_복용_시작일도_DB에_입력한_날짜_그대로_저장된다() {
+    void 요법의_복용_기간도_DB에_입력한_날짜_그대로_저장된다() {
         Long userId = userRepository.save(new User("tz2@example.com", "시간대2", "sub-tz2", USER_CREATED_AT)).getId();
-        Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE,
+        Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE, NOW);
+        Regimen regimen = medication.addRegimen(DosingType.SCHEDULED,
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), NOW);
-        medication.replaceScheduleTimes(Arrays.asList(LocalTime.of(0, 30)), NOW);
+        regimen.replaceScheduleTimes(Arrays.asList(LocalTime.of(0, 30)), NOW);
         medicationRepository.save(medication);
         medicationRepository.flush();
 
-        assertThat(jdbcTemplate.queryForObject("select cast(start_date as varchar) from medications", String.class))
+        // V6 에서 복용 기간이 medications 에서 regimens 로 옮겨갔다
+        assertThat(jdbcTemplate.queryForObject("select cast(start_date as varchar) from regimens", String.class))
                 .isEqualTo("2026-11-01");
-        assertThat(jdbcTemplate.queryForObject("select cast(end_date as varchar) from medications", String.class))
+        assertThat(jdbcTemplate.queryForObject("select cast(end_date as varchar) from regimens", String.class))
                 .isEqualTo("2026-11-30");
     }
 }

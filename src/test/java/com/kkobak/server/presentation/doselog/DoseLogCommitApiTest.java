@@ -137,7 +137,9 @@ class DoseLogCommitApiTest extends ApiTestSupport {
         assertThat(checkDose(firstUserId, firstScheduleId, "2026-11-15").getResponse().getStatus()).isEqualTo(200);
         assertThat(checkDose(secondUserId, secondScheduleId, "2026-11-15").getResponse().getStatus()).isEqualTo(200);
         Long firstMedicationId = jdbcTemplate.queryForObject(
-                "select medication_id from schedules where id = ?", Long.class, firstScheduleId);
+                // V6 에서 복용 시간이 약이 아니라 복약 요법에 매달린다
+                "select r.medication_id from schedules s join regimens r on r.id = s.regimen_id where s.id = ?",
+                Long.class, firstScheduleId);
 
         mockMvc.perform(delete("/api/medications/" + firstMedicationId).header(HttpHeaders.AUTHORIZATION, bearer(firstUserId)))
                 .andExpect(status().isOk());
