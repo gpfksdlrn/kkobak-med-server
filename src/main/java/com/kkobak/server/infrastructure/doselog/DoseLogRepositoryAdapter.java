@@ -2,11 +2,13 @@ package com.kkobak.server.infrastructure.doselog;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
 
+import com.kkobak.server.domain.doselog.DailyDose;
 import com.kkobak.server.domain.doselog.DoseLog;
 import com.kkobak.server.domain.doselog.DoseLogRepository;
 
@@ -44,5 +46,25 @@ public class DoseLogRepositoryAdapter implements DoseLogRepository {
     @Override
     public List<DoseLog> findAllByUserIdAndDate(Long userId, LocalDate date) {
         return doseLogJpaRepository.findAllByUserIdAndDate(userId, date);
+    }
+
+    @Override
+    public List<DailyDose> findDailyDoses(Long userId, LocalDate date) {
+        List<DailyDose> doses = new ArrayList<>(doseLogJpaRepository.findScheduledDoses(userId, date));
+
+        // 위에서 이미 담은 기록은 doseLogId 로 걸러낸다 (같은 기록이 두 번 나오면 안 된다)
+        List<Long> alreadyAdded = new ArrayList<>();
+        for (DailyDose dose : doses) {
+            if (dose.getDoseLogId() != null) {
+                alreadyAdded.add(dose.getDoseLogId());
+            }
+        }
+
+        for (DailyDose recorded : doseLogJpaRepository.findRecordedDoses(userId, date)) {
+            if (!alreadyAdded.contains(recorded.getDoseLogId())) {
+                doses.add(recorded);
+            }
+        }
+        return doses;
     }
 }

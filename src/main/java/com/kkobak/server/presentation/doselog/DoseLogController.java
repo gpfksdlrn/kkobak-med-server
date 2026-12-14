@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kkobak.server.application.doselog.DailyDoseResult;
 import com.kkobak.server.application.doselog.DoseLogFacade;
 import com.kkobak.server.application.doselog.DoseLogResult;
 import com.kkobak.server.global.response.ApiResponse;
@@ -40,6 +41,17 @@ public class DoseLogController implements DoseLogApiSpec {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         List<DoseLogResult> results = doseLogFacade.getDoseLogs(userId, patientId, date);
         return ApiResponse.success(DoseLogResponse.fromList(results));
+    }
+
+    // 그 날짜의 복용 현황 (약 이름 + 예정 시각 + 기록을 서버가 합쳐서)
+    @Override
+    @GetMapping("/daily")
+    public ApiResponse<List<DailyDoseResponse>> getDailyDoses(
+            @LoginUserId Long userId,
+            @RequestParam(required = false) Long patientId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        List<DailyDoseResult> results = doseLogFacade.getDailyDoses(userId, patientId, date);
+        return ApiResponse.success(DailyDoseResponse.fromList(results));
     }
 
     // 복용 체크. PUT 은 "몇 번을 보내도 결과가 같은" 요청에 쓴다 (기록은 하나만 남음)

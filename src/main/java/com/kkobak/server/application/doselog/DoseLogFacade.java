@@ -41,6 +41,16 @@ public class DoseLogFacade {
         doseLogService.uncheck(scheduleId, scheduledDate);
     }
 
+    /**
+     * 그 날짜의 복용 현황. 약 이름 · 예정 시각 · 복용 기록을 서버가 합쳐서 내보낸다.
+     * 복용 상태(예정/완료/놓침)는 "지금 몇 시인가"에 따라 달라져서 클라이언트가 계산한다.
+     */
+    @Transactional(readOnly = true)
+    public List<DailyDoseResult> getDailyDoses(Long actorId, Long patientId, LocalDate date) {
+        AccessScope scope = careRelationService.getAccessScope(actorId);
+        return DailyDoseResult.fromList(doseLogService.getDailyDoses(scope.resolveTargetUserId(patientId), date));
+    }
+
     // patientId: 가족이 돌보는 환자의 기록을 볼 때만 넣는다. 없으면 내 기록.
     @Transactional(readOnly = true)
     public List<DoseLogResult> getDoseLogs(Long actorId, Long patientId, LocalDate date) {

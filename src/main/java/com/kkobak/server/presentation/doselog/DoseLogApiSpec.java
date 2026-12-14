@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * 운영 코드(DoseLogController)에 문서용 어노테이션이 섞이지 않도록 명세는 이 인터페이스에만 적는다.
  * 주의: 여기서 ApiResponse 는 Swagger 어노테이션이고, 우리 봉투 클래스는 전체 경로로 쓴다.
  */
-@Tag(name = "복용 기록", description = "날짜별 복용 기록 조회, 복용 체크와 취소")
+@Tag(name = "복용 기록", description = "날짜별 복용 현황과 기록 조회, 복용 체크와 취소")
 public interface DoseLogApiSpec {
 
     String PATIENT_ID_DESCRIPTION = "가족이 돌보는 환자의 기록을 볼 때 그 환자의 사용자 id. 내 기록이면 비워 둔다. "
@@ -30,6 +30,14 @@ public interface DoseLogApiSpec {
 
     String UNCHECK_SUCCESS_EXAMPLE = "{\"success\": true, \"data\": null, \"error\": null}";
 
+    String DAILY_DOSE_LIST_EXAMPLE = "{\"success\": true, \"data\": ["
+            + "{\"regimenId\": 3, \"scheduleId\": 2, \"medicationName\": \"혈압약\", \"dosageText\": \"1정\", "
+            + "\"mealTiming\": \"AFTER_MEAL\", \"dosingType\": \"SCHEDULED\", \"time\": \"08:00\", "
+            + "\"takenAt\": \"2026-11-01T08:05:00Z\", \"checkedBy\": 5, \"doseLogId\": 1}, "
+            + "{\"regimenId\": 3, \"scheduleId\": 4, \"medicationName\": \"혈압약\", \"dosageText\": \"1정\", "
+            + "\"mealTiming\": \"AFTER_MEAL\", \"dosingType\": \"SCHEDULED\", \"time\": \"20:00\", "
+            + "\"takenAt\": null, \"checkedBy\": null, \"doseLogId\": null}], \"error\": null}";
+
     String SCHEDULE_NOT_FOUND_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"SCHEDULE_NOT_FOUND\", "
             + "\"message\": \"복용 시간을 찾을 수 없습니다.\"}}";
     String OUT_OF_PERIOD_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"DOSE_DATE_OUT_OF_PERIOD\", "
@@ -42,6 +50,21 @@ public interface DoseLogApiSpec {
     @ApiResponse(responseCode = "200", description = "성공 (기록이 없으면 빈 배열)",
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = DOSE_LOG_LIST_EXAMPLE)))
     com.kkobak.server.global.response.ApiResponse<List<DoseLogResponse>> getDoseLogs(
+            @Parameter(hidden = true) Long userId,
+            @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId,
+            @Parameter(description = "조회할 날짜 (yyyy-MM-dd)", example = "2026-11-01") LocalDate date);
+
+    @Operation(summary = "날짜별 복용 현황",
+            description = "그 날짜에 먹어야 할 것과 먹은 것을 한 번에 돌려줍니다. 약 이름과 예정 시각이 함께 들어 있어서 "
+                    + "약 목록을 따로 받아 짝지을 필요가 없습니다.\n\n"
+                    + "두 곳에서 모읍니다. (1) 그 날짜에 복용 기간인 요법의 복용 시간들 — 아직 안 먹었으면 takenAt 이 null 입니다. "
+                    + "(2) 그 날짜의 복용 기록들 — 요법 기간이 바뀌어 (1)에 안 잡히는 기록과, 복용 시간이 없는 필요시 복용(PRN)을 "
+                    + "건지기 위해서입니다. 덕분에 기간을 수정해도 과거 기록이 사라지지 않습니다.\n\n"
+                    + "복용 상태(예정/완료/놓침)는 담지 않습니다. '지금 몇 시인가'에 따라 달라져서 클라이언트가 takenAt 과 "
+                    + "현재 시각으로 계산합니다.")
+    @ApiResponse(responseCode = "200", description = "성공 (그날 먹을 약이 없으면 빈 배열)",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = DAILY_DOSE_LIST_EXAMPLE)))
+    com.kkobak.server.global.response.ApiResponse<List<DailyDoseResponse>> getDailyDoses(
             @Parameter(hidden = true) Long userId,
             @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId,
             @Parameter(description = "조회할 날짜 (yyyy-MM-dd)", example = "2026-11-01") LocalDate date);

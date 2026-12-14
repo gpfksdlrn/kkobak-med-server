@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
+import com.kkobak.server.domain.doselog.DailyDose;
 import com.kkobak.server.domain.doselog.DoseLog;
 import com.kkobak.server.domain.doselog.DoseLogRepository;
 
@@ -37,5 +38,10 @@ public class DoseLogService {
     // ownerId: 약 주인 (본인 또는 돌보는 환자)
     public List<DoseLog> getDoseLogs(Long ownerId, LocalDate date) {
         return doseLogRepository.findAllByUserIdAndDate(ownerId, date);
+    }
+
+    // 그 날짜의 복용 현황. 약 이름까지 붙어 있어서 화면이 따로 약 목록을 받아 짝지을 필요가 없다.
+    public List<DailyDose> getDailyDoses(Long ownerId, LocalDate date) {
+        return doseLogRepository.findDailyDoses(ownerId, date);
     }
 }
