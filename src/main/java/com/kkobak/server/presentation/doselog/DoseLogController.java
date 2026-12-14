@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -48,5 +49,16 @@ public class DoseLogController implements DoseLogApiSpec {
                                                   @Valid @RequestBody DoseLogCheckRequest request) {
         DoseLogResult result = doseLogFacade.checkDose(userId, request.getScheduleId(), request.getScheduledDate());
         return ApiResponse.success(DoseLogResponse.from(result));
+    }
+
+    // 복용 체크 취소. DELETE 는 멱등이라 두 번 보내도 결과가 같다 (이미 취소된 것도 성공)
+    @Override
+    @DeleteMapping
+    public ApiResponse<Void> uncheckDose(
+            @LoginUserId Long userId,
+            @RequestParam Long scheduleId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate scheduledDate) {
+        doseLogFacade.uncheckDose(userId, scheduleId, scheduledDate);
+        return ApiResponse.success(null);
     }
 }

@@ -17,6 +17,13 @@ public interface DoseLogRepository {
 
     Optional<DoseLog> findByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate);
 
+    /**
+     * 복용 체크 취소: 그날 그 복용 시간의 기록을 지운다. 지운 건수를 돌려준다.
+     * 기록이 없어도 예외를 내지 않는다 - 두 번 눌러도 "안 먹음"이라는 결과는 같다.
+     * taken_at 만 비우지 않고 행을 지우는 이유: checked_by 에 '예전에 체크한 사람'이 남아 거짓이 된다.
+     */
+    int deleteByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate);
+
     // 이 주인(userId)의 약들의 복용 시간에 대한, 특정 날짜의 복용 기록 전부
     List<DoseLog> findAllByUserIdAndDate(Long userId, LocalDate date);
 }

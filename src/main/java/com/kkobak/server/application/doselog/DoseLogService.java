@@ -29,6 +29,11 @@ public class DoseLogService {
         return doseLogRepository.upsertTaken(regimenId, scheduleId, scheduledDate, now, checkedBy);
     }
 
+    // 복용 체크 취소. 잘못 눌렀을 때 되돌리는 길이다 (없으면 실수를 고칠 수 없다).
+    public void uncheck(Long scheduleId, LocalDate scheduledDate) {
+        doseLogRepository.deleteByScheduleIdAndScheduledDate(scheduleId, scheduledDate);
+    }
+
     // ownerId: 약 주인 (본인 또는 돌보는 환자)
     public List<DoseLog> getDoseLogs(Long ownerId, LocalDate date) {
         return doseLogRepository.findAllByUserIdAndDate(ownerId, date);

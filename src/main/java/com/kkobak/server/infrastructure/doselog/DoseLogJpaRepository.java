@@ -22,6 +22,9 @@ interface DoseLogJpaRepository extends JpaRepository<DoseLog, Long> {
             + "(select r.id from Regimen r where r.medication.userId = :userId) order by d.id asc")
     List<DoseLog> findAllByUserIdAndDate(@Param("userId") Long userId, @Param("date") LocalDate date);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    int deleteByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate);
+
     // PostgreSQL 의 upsert. (schedule_id, scheduled_date) 가 이미 있으면 INSERT 대신 taken_at, checked_by 만 UPDATE 한다.
     // DB 가 한 문장 안에서 판단하므로 동시에 여러 요청이 와도 충돌(UNIQUE 위반)이 나지 않는다.
     // clearAutomatically: JPA 를 거치지 않고 DB 를 바꿨으니, 메모리에 남은 옛 값(캐시)을 비운다.
