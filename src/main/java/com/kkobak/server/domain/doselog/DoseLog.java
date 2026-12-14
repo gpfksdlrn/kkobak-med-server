@@ -25,7 +25,13 @@ public class DoseLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "schedule_id", nullable = false)
+    // 어느 복약 요법의 기록인가. 필요시 복용(PRN)은 복용 시간이 없어서(schedule_id NULL)
+    // 이 값이 없으면 어느 약의 기록인지 거슬러 올라갈 길이 끊긴다.
+    @Column(name = "regimen_id", nullable = false)
+    private Long regimenId;
+
+    // 정해진 시간 복용이면 그 복용 시간. 필요시 복용(PRN)이면 비어 있다.
+    @Column(name = "schedule_id")
     private Long scheduleId;
 
     @Column(name = "scheduled_date", nullable = false)
@@ -42,7 +48,8 @@ public class DoseLog {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public DoseLog(Long scheduleId, LocalDate scheduledDate, Instant now) {
+    public DoseLog(Long regimenId, Long scheduleId, LocalDate scheduledDate, Instant now) {
+        this.regimenId = regimenId;
         this.scheduleId = scheduleId;
         this.scheduledDate = scheduledDate;
         this.createdAt = now;

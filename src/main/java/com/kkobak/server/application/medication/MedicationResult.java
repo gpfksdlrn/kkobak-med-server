@@ -10,6 +10,7 @@ import java.util.List;
 
 import com.kkobak.server.domain.medication.MealTiming;
 import com.kkobak.server.domain.medication.Medication;
+import com.kkobak.server.domain.medication.Regimen;
 import com.kkobak.server.domain.medication.Schedule;
 
 import lombok.Getter;
@@ -30,9 +31,12 @@ public class MedicationResult {
     private final Instant createdAt;
     private final Instant updatedAt;
 
+    // 1단계: 기간과 복용 시간은 요법에 있지만, 응답 모양은 지금 그대로 둔다 (프론트를 안 깨뜨리려고).
+    // 요법을 여러 개 등록할 수 있게 되는 2단계에서 응답에 요법 목록을 드러낸다.
     public static MedicationResult from(Medication medication) {
+        Regimen regimen = medication.getOnlyRegimen();
         List<ScheduleResult> schedules = new ArrayList<>();
-        for (Schedule schedule : medication.getSchedules()) {
+        for (Schedule schedule : regimen.getSchedules()) {
             schedules.add(new ScheduleResult(schedule.getId(), schedule.getTimeOfDay()));
         }
         // 복용 시간 순으로 정렬 (새로 추가된 시간은 목록 끝에 붙어 있을 수 있음)
@@ -44,7 +48,7 @@ public class MedicationResult {
         });
 
         return new MedicationResult(medication.getId(), medication.getName(), medication.getDosageText(),
-                medication.getMealTiming(), medication.getStartDate(), medication.getEndDate(), schedules,
+                medication.getMealTiming(), regimen.getStartDate(), regimen.getEndDate(), schedules,
                 medication.getCreatedAt(), medication.getUpdatedAt());
     }
 

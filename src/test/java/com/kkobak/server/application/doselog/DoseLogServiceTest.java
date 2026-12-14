@@ -22,18 +22,20 @@ class DoseLogServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-01T08:05:00Z");
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 1);
     private static final Long CHECKER_ID = 9L;
+    private static final Long REGIMEN_ID = 7L;
+    private static final Long SCHEDULE_ID = 1L;
 
     // 잡는 버그: 복용 시각을 Clock 이 아니라 서버 시계(Instant.now())나 엉뚱한 값으로 기록하는 것, 체크한 사람을 빠뜨리는 것
     @Test
     void 복용_체크는_주입된_Clock의_현재_시각과_체크한_사람으로_기록한다() {
         DoseLogRepository doseLogRepository = mock(DoseLogRepository.class);
-        DoseLog upserted = new DoseLog(1L, TODAY, NOW);
-        when(doseLogRepository.upsertTaken(1L, TODAY, NOW, CHECKER_ID)).thenReturn(upserted);
+        DoseLog upserted = new DoseLog(REGIMEN_ID, SCHEDULE_ID, TODAY, NOW);
+        when(doseLogRepository.upsertTaken(REGIMEN_ID, SCHEDULE_ID, TODAY, NOW, CHECKER_ID)).thenReturn(upserted);
         DoseLogService doseLogService = new DoseLogService(doseLogRepository, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        DoseLog checked = doseLogService.check(1L, TODAY, CHECKER_ID);
+        DoseLog checked = doseLogService.check(REGIMEN_ID, SCHEDULE_ID, TODAY, CHECKER_ID);
 
-        verify(doseLogRepository).upsertTaken(1L, TODAY, NOW, CHECKER_ID);
+        verify(doseLogRepository).upsertTaken(REGIMEN_ID, SCHEDULE_ID, TODAY, NOW, CHECKER_ID);
         assertThat(checked).isSameAs(upserted);
     }
 }

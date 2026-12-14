@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import com.kkobak.server.domain.medication.Medication;
 import com.kkobak.server.domain.medication.MedicationRepository;
+import com.kkobak.server.domain.medication.Regimen;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,7 +30,7 @@ public class MedicationRepositoryAdapter implements MedicationRepository {
 
     @Override
     public List<Medication> findAllByUserId(Long userId) {
-        return medicationJpaRepository.findAllWithSchedulesByUserId(userId);
+        return medicationJpaRepository.findAllWithRegimensByUserId(userId);
     }
 
     @Override
@@ -40,6 +41,11 @@ public class MedicationRepositoryAdapter implements MedicationRepository {
     @Override
     public Optional<Medication> findByScheduleId(Long scheduleId) {
         return medicationJpaRepository.findByScheduleId(scheduleId);
+    }
+
+    @Override
+    public Optional<Regimen> findRegimenByScheduleId(Long scheduleId) {
+        return medicationJpaRepository.findRegimenByScheduleId(scheduleId);
     }
 
     @Override

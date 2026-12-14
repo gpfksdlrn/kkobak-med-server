@@ -24,8 +24,8 @@ public class DoseLogRepositoryAdapter implements DoseLogRepository {
     }
 
     @Override
-    public DoseLog upsertTaken(Long scheduleId, LocalDate scheduledDate, Instant takenAt, Long checkedBy) {
-        doseLogJpaRepository.upsertTaken(scheduleId, scheduledDate, takenAt, checkedBy);
+    public DoseLog upsertTaken(Long regimenId, Long scheduleId, LocalDate scheduledDate, Instant takenAt, Long checkedBy) {
+        doseLogJpaRepository.upsertTaken(regimenId, scheduleId, scheduledDate, takenAt, checkedBy);
         // 바로 위에서 만들었거나 고친 행이므로 반드시 있다
         return doseLogJpaRepository.findByScheduleIdAndScheduledDate(scheduleId, scheduledDate)
                 .orElseThrow(() -> new IllegalStateException("upsert 직후 복용 기록을 찾지 못했습니다."));
