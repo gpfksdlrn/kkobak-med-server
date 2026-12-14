@@ -16,7 +16,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-// 복용 시간 하나 (예: 08:00). 약(Medication)의 일부라서 Medication 을 통해서만 만든다.
+// 복용 시간 하나 (예: 08:00). 복약 요법(Regimen)의 일부라서 Regimen 을 통해서만 만든다.
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -28,8 +28,8 @@ public class Schedule {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "medication_id")
-    private Medication medication;
+    @JoinColumn(name = "regimen_id")
+    private Regimen regimen;
 
     @Column(name = "time_of_day", nullable = false)
     private LocalTime timeOfDay;
@@ -37,9 +37,9 @@ public class Schedule {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    // 같은 패키지(Medication)에서만 만들 수 있게 package-private
-    Schedule(Medication medication, LocalTime timeOfDay, Instant now) {
-        this.medication = medication;
+    // 같은 패키지(Regimen)에서만 만들 수 있게 package-private
+    Schedule(Regimen regimen, LocalTime timeOfDay, Instant now) {
+        this.regimen = regimen;
         this.timeOfDay = timeOfDay;
         this.createdAt = now;
     }

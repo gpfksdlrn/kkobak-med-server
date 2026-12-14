@@ -13,11 +13,14 @@ public interface MedicationRepository {
     // 이 주인(userId)의 약 전체, 최근 등록순
     List<Medication> findAllByUserId(Long userId);
 
-    // 특정 날짜에 복용 중인(시작일 <= 날짜 <= 종료일) 약과 그 복용 시간들
+    // 특정 날짜에 복용 기간인 요법을 가진 약과 그 복용 시간들
     List<Medication> findActiveByUserIdAndDate(Long userId, LocalDate date);
 
     // 복용 시간(schedule) id 로 그 시간이 속한 약을 찾는다. 복용 시간은 약을 통해서만 다룬다.
     Optional<Medication> findByScheduleId(Long scheduleId);
+
+    // 복용 시간이 속한 요법. 그 날짜가 복용 기간인지 판단할 때 쓴다 (날짜는 요법이 들고 있다).
+    Optional<Regimen> findRegimenByScheduleId(Long scheduleId);
 
     void delete(Medication medication);
 

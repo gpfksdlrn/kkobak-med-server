@@ -2,15 +2,11 @@ package com.kkobak.server.domain.medication;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
 
-import com.kkobak.server.global.exception.BusinessException;
-import com.kkobak.server.global.exception.ErrorCode;
+import org.hibernate.annotations.BatchSize;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -27,6 +23,10 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * 약의 정체: 이름, 복용량, 식전/식후. "언제부터 언제까지 하루 몇 번" 은 복약 요법(Regimen)이 들고 있다.
+ * 감기약을 11월에 먹고 12월에 또 먹으면 이 행은 하나, 요법이 둘이다.
+ */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -51,12 +51,6 @@ public class Medication {
     @Column(name = "meal_timing", nullable = false)
     private MealTiming mealTiming;
 
-    @Column(name = "start_date", nullable = false)
-    private LocalDate startDate;
-
-    @Column(name = "end_date")
-    private LocalDate endDate;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -65,92 +59,46 @@ public class Medication {
 
     @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "medication", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("timeOfDay ASC")
-    private List<Schedule> schedules = new ArrayList<>();
+    @OrderBy("startDate ASC, id ASC")
+    @BatchSize(size = 100)
+    private List<Regimen> regimens = new ArrayList<>();
 
-    public Medication(Long userId, String name, String dosageText, MealTiming mealTiming,
-                      LocalDate startDate, LocalDate endDate, Instant now) {
-        validatePeriod(startDate, endDate);
+    public Medication(Long userId, String name, String dosageText, MealTiming mealTiming, Instant now) {
         this.userId = userId;
         this.name = name;
         this.dosageText = dosageText;
         this.mealTiming = mealTiming;
-        this.startDate = startDate;
-        this.endDate = endDate;
         this.createdAt = now;
         this.updatedAt = now;
     }
 
-    // 종료일이 시작일보다 빠르면 안 된다. 생성/수정 모두에서 쓰므로 public static 으로 둔다.
-    public static void validatePeriod(LocalDate startDate, LocalDate endDate) {
-        if (endDate != null && endDate.isBefore(startDate)) {
-            throw new BusinessException(ErrorCode.INVALID_MEDICATION_PERIOD);
-        }
-    }
-
-    public void update(String name, String dosageText, MealTiming mealTiming,
-                       LocalDate startDate, LocalDate endDate, Instant now) {
-        validatePeriod(startDate, endDate);
+    public void update(String name, String dosageText, MealTiming mealTiming, Instant now) {
         this.name = name;
         this.dosageText = dosageText;
         this.mealTiming = mealTiming;
-        this.startDate = startDate;
-        this.endDate = endDate;
         this.updatedAt = now;
     }
 
-    // 그 날짜가 복용 기간(시작일 ~ 종료일) 안인가? 종료일이 없으면 시작일 이후는 모두 복용 기간이다.
-    public boolean isActiveOn(LocalDate date) {
-        if (date.isBefore(startDate)) {
-            return false;
-        }
-        if (endDate != null && date.isAfter(endDate)) {
-            return false;
-        }
-        return true;
+    public List<Regimen> getRegimens() {
+        return Collections.unmodifiableList(regimens);
     }
 
-    public List<Schedule> getSchedules() {
-        return Collections.unmodifiableList(schedules);
+    // 요법을 추가하는 유일한 길. Regimen 이 약을 가리키므로 양쪽을 여기서 한 번에 맞춘다.
+    public Regimen addRegimen(DosingType dosingType, LocalDate startDate, LocalDate endDate, Instant now) {
+        Regimen regimen = new Regimen(this, dosingType, startDate, endDate, now);
+        regimens.add(regimen);
+        this.updatedAt = now;
+        return regimen;
     }
 
     /**
-     * 복용 시간 목록을 새 목록으로 맞춘다. 전부 지우고 다시 만들지 않고, 달라진 시간만 반영한다.
-     * 이유: 스케줄을 지우면 그 스케줄의 복용 기록(dose_logs)도 같이 지워지기 때문에,
-     * 안 바뀐 시간의 복용 기록이 사라지면 안 된다.
-     * "08:00" 과 "08:00:00" 은 같은 시간으로 본다. (분 단위로 맞춘다)
+     * 지금(1단계)은 약 하나에 요법이 하나다. 응답 모양을 바꾸지 않으려고 그 하나를 꺼내 쓴다.
+     * 2단계에서 한 약에 요법을 여러 개 등록할 수 있게 되면 이 메서드를 쓰는 곳을 모두 걷어낸다.
      */
-    public void replaceScheduleTimes(List<LocalTime> times, Instant now) {
-        List<LocalTime> wantedTimes = new ArrayList<>();
-        for (LocalTime time : times) {
-            LocalTime minuteTime = time.truncatedTo(ChronoUnit.MINUTES);
-            if (!wantedTimes.contains(minuteTime)) {
-                wantedTimes.add(minuteTime);
-            }
+    public Regimen getOnlyRegimen() {
+        if (regimens.isEmpty()) {
+            throw new IllegalStateException("약에는 복약 요법이 최소 하나 있어야 한다. medicationId=" + id);
         }
-
-        // 1) 새 목록에 없는 시간은 삭제
-        Iterator<Schedule> iterator = schedules.iterator();
-        while (iterator.hasNext()) {
-            Schedule schedule = iterator.next();
-            if (!wantedTimes.contains(schedule.getTimeOfDay())) {
-                iterator.remove();
-            }
-        }
-
-        // 2) 아직 없는 시간만 추가
-        for (LocalTime wantedTime : wantedTimes) {
-            boolean isExisting = false;
-            for (Schedule schedule : schedules) {
-                if (schedule.getTimeOfDay().equals(wantedTime)) {
-                    isExisting = true;
-                }
-            }
-            if (!isExisting) {
-                schedules.add(new Schedule(this, wantedTime, now));
-            }
-        }
-
-        this.updatedAt = now;
+        return regimens.get(0);
     }
 }

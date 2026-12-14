@@ -9,21 +9,30 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.kkobak.server.domain.medication.Medication;
+import com.kkobak.server.domain.medication.Regimen;
 
 interface MedicationJpaRepository extends JpaRepository<Medication, Long> {
 
-    // 목록을 그릴 때 약마다 복용 시간을 따로 조회하지 않도록(N+1) 한 번에 가져온다
-    @Query("select distinct m from Medication m left join fetch m.schedules "
+    // 요법까지만 join fetch 한다. 복용 시간도 같이 fetch 하면 List(bag) 두 개를 동시에 가져오는 셈이라
+    // Hibernate 가 MultipleBagFetchException 을 던진다. 복용 시간은 Regimen.schedules 의 @BatchSize 로 한 번에 읽는다.
+    @Query("select distinct m from Medication m "
+            + "left join fetch m.regimens "
             + "where m.userId = :userId order by m.createdAt desc, m.id desc")
-    List<Medication> findAllWithSchedulesByUserId(@Param("userId") Long userId);
+    List<Medication> findAllWithRegimensByUserId(@Param("userId") Long userId);
 
-    // left join fetch: 약을 가져올 때 복용 시간까지 한 번의 쿼리로 같이 가져온다 (N+1 방지)
-    @Query("select distinct m from Medication m left join fetch m.schedules "
-            + "where m.userId = :userId and m.startDate <= :date "
-            + "and (m.endDate is null or m.endDate >= :date) "
+    // 그 날짜에 복용 기간인 요법을 가진 약. 날짜가 요법에 있으므로 요법을 거쳐 판단한다.
+    @Query("select distinct m from Medication m "
+            + "join fetch m.regimens r "
+            + "where m.userId = :userId and r.startDate <= :date "
+            + "and (r.endDate is null or r.endDate >= :date) "
             + "order by m.createdAt desc, m.id desc")
     List<Medication> findActive(@Param("userId") Long userId, @Param("date") LocalDate date);
 
-    @Query("select m from Medication m join m.schedules s where s.id = :scheduleId")
+    // 복용 시간 -> 요법 -> 약 순으로 거슬러 올라간다
+    @Query("select m from Medication m join m.regimens r join r.schedules s where s.id = :scheduleId")
     Optional<Medication> findByScheduleId(@Param("scheduleId") Long scheduleId);
+
+    // 복용 시간이 속한 요법. 그 날짜가 복용 기간인지 보려면 약이 아니라 요법이 필요하다.
+    @Query("select r from Regimen r join r.schedules s where s.id = :scheduleId")
+    Optional<Regimen> findRegimenByScheduleId(@Param("scheduleId") Long scheduleId);
 }

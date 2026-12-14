@@ -24,9 +24,9 @@ public class DoseLogService {
      * 같은 요청을 여러 번, 동시에 보내도 기록은 하나만 남고 모두 성공한다.
      */
     // checkedBy: 체크한 사람 (본인 또는 가족)
-    public DoseLog check(Long scheduleId, LocalDate scheduledDate, Long checkedBy) {
+    public DoseLog check(Long regimenId, Long scheduleId, LocalDate scheduledDate, Long checkedBy) {
         Instant now = clock.instant();
-        return doseLogRepository.upsertTaken(scheduleId, scheduledDate, now, checkedBy);
+        return doseLogRepository.upsertTaken(regimenId, scheduleId, scheduledDate, now, checkedBy);
     }
 
     // ownerId: 약 주인 (본인 또는 돌보는 환자)
