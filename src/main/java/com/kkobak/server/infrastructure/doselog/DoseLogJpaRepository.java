@@ -26,6 +26,12 @@ interface DoseLogJpaRepository extends JpaRepository<DoseLog, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     int deleteByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate);
 
+    // 이 기록이 누구 것인지. 복용 기록 -> 요법 -> 약 -> 주인 순으로 거슬러 올라간다.
+    // 기록이 없으면 비어 있다 (없는 기록과 남의 기록을 같은 404 로 응답하려고 id 대신 주인만 본다).
+    @Query("select m.userId from DoseLog d "
+            + "join Regimen r on r.id = d.regimenId join r.medication m where d.id = :doseLogId")
+    Optional<Long> findOwnerIdById(@Param("doseLogId") Long doseLogId);
+
     // (1) 그 날짜에 복용 기간인 요법의 복용 시간들. 기록이 아직 없어도 나와야 하므로 left join 이다.
     @Query("select new com.kkobak.server.domain.doselog.DailyDose("
             + "r.id, s.id, m.name, m.dosageText, m.mealTiming, r.dosingType, s.timeOfDay, "

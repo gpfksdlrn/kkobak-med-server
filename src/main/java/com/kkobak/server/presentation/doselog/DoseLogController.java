@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -71,6 +72,14 @@ public class DoseLogController implements DoseLogApiSpec {
             @RequestParam Long scheduleId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate scheduledDate) {
         doseLogFacade.uncheckDose(userId, scheduleId, scheduledDate);
+        return ApiResponse.success(null);
+    }
+
+    // 복용 기록 한 건 삭제. 기록 화면에서 쓴다 (필요시 복용은 복용 시간이 없어 위 체크 취소로는 지울 수 없다)
+    @Override
+    @DeleteMapping("/{doseLogId}")
+    public ApiResponse<Void> deleteDoseLog(@LoginUserId Long userId, @PathVariable Long doseLogId) {
+        doseLogFacade.deleteDoseLog(userId, doseLogId);
         return ApiResponse.success(null);
     }
 }

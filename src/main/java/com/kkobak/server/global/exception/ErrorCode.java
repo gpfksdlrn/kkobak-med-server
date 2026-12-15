@@ -39,7 +39,8 @@ public enum ErrorCode {
     PATIENT_NOT_FOUND(HttpStatus.NOT_FOUND, "연결된 환자를 찾을 수 없습니다."),
 
     // 복용 기록
-    DOSE_DATE_OUT_OF_PERIOD(HttpStatus.BAD_REQUEST, "복용 기간이 아닌 날짜입니다.");
+    DOSE_DATE_OUT_OF_PERIOD(HttpStatus.BAD_REQUEST, "복용 기간이 아닌 날짜입니다."),
+    DOSE_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "복용 기록을 찾을 수 없습니다.");
 
     private final HttpStatus httpStatus;
     private final String message;

@@ -17,6 +17,12 @@ public interface DoseLogRepository {
 
     Optional<DoseLog> findByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate);
 
+    // 이 기록의 주인(약을 가진 사용자) id. 기록이 없으면 비어 있다.
+    Optional<Long> findOwnerIdById(Long doseLogId);
+
+    // 기록 한 건만 지운다. 요법 · 복용 시간 · 다른 기록은 그대로 둔다.
+    void deleteById(Long doseLogId);
+
     /**
      * 복용 체크 취소: 그날 그 복용 시간의 기록을 지운다. 지운 건수를 돌려준다.
      * 기록이 없어도 예외를 내지 않는다 - 두 번 눌러도 "안 먹음"이라는 결과는 같다.

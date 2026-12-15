@@ -39,6 +39,16 @@ public class DoseLogRepositoryAdapter implements DoseLogRepository {
     }
 
     @Override
+    public Optional<Long> findOwnerIdById(Long doseLogId) {
+        return doseLogJpaRepository.findOwnerIdById(doseLogId);
+    }
+
+    @Override
+    public void deleteById(Long doseLogId) {
+        doseLogJpaRepository.deleteById(doseLogId);
+    }
+
+    @Override
     public int deleteByScheduleIdAndScheduledDate(Long scheduleId, LocalDate scheduledDate) {
         return doseLogJpaRepository.deleteByScheduleIdAndScheduledDate(scheduleId, scheduledDate);
     }

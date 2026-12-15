@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * 운영 코드(DoseLogController)에 문서용 어노테이션이 섞이지 않도록 명세는 이 인터페이스에만 적는다.
  * 주의: 여기서 ApiResponse 는 Swagger 어노테이션이고, 우리 봉투 클래스는 전체 경로로 쓴다.
  */
-@Tag(name = "복용 기록", description = "날짜별 복용 현황과 기록 조회, 복용 체크와 취소")
+@Tag(name = "복용 기록", description = "날짜별 복용 현황과 기록 조회, 복용 체크와 취소, 기록 삭제")
 public interface DoseLogApiSpec {
 
     String PATIENT_ID_DESCRIPTION = "가족이 돌보는 환자의 기록을 볼 때 그 환자의 사용자 id. 내 기록이면 비워 둔다. "
@@ -37,6 +37,9 @@ public interface DoseLogApiSpec {
             + "{\"regimenId\": 3, \"scheduleId\": 4, \"medicationName\": \"혈압약\", \"dosageText\": \"1정\", "
             + "\"mealTiming\": \"AFTER_MEAL\", \"dosingType\": \"SCHEDULED\", \"time\": \"20:00\", "
             + "\"takenAt\": null, \"checkedBy\": null, \"doseLogId\": null}], \"error\": null}";
+
+    String DOSE_LOG_NOT_FOUND_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"DOSE_LOG_NOT_FOUND\", "
+            + "\"message\": \"복용 기록을 찾을 수 없습니다.\"}}";
 
     String SCHEDULE_NOT_FOUND_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"SCHEDULE_NOT_FOUND\", "
             + "\"message\": \"복용 시간을 찾을 수 없습니다.\"}}";
@@ -99,4 +102,20 @@ public interface DoseLogApiSpec {
             @Parameter(hidden = true) Long userId,
             @Parameter(description = "취소할 복용 시간 id", example = "2") Long scheduleId,
             @Parameter(description = "취소할 날짜 (yyyy-MM-dd)", example = "2026-11-01") LocalDate scheduledDate);
+
+    @Operation(summary = "복용 기록 삭제",
+            description = "복용 기록 한 건만 지웁니다. 복약 요법과 복용 시간, 같은 요법의 다른 기록은 그대로 남습니다. "
+                    + "기록 화면에서 잘못 남은 기록을 고칠 때 씁니다.\n\n"
+                    + "복용 체크 취소(DELETE /api/dose-logs)와 하는 일이 겹쳐 보이지만 쓰임이 다릅니다. "
+                    + "체크 취소는 복용 시간과 날짜로 지워서 멱등하고(없어도 성공) 홈 화면이 씁니다. "
+                    + "이 API 는 기록 id 로 지목해 지우므로, 복용 시간이 없는 필요시 복용(PRN) 기록도 지울 수 있습니다.\n\n"
+                    + "내 기록이거나 수락된 가족으로서 돌보는 환자의 기록이어야 합니다. "
+                    + "없는 기록과 남의 기록은 똑같이 404 로 응답합니다 (남의 기록이 있다는 사실을 숨기기 위해).")
+    @ApiResponse(responseCode = "200", description = "삭제 성공",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = UNCHECK_SUCCESS_EXAMPLE)))
+    @ApiResponse(responseCode = "404", description = "없는 기록 또는 남의 기록",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = DOSE_LOG_NOT_FOUND_EXAMPLE)))
+    com.kkobak.server.global.response.ApiResponse<Void> deleteDoseLog(
+            @Parameter(hidden = true) Long userId,
+            @Parameter(description = "삭제할 복용 기록 id", example = "1") Long doseLogId);
 }

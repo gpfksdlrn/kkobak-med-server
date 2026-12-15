@@ -41,6 +41,13 @@ public class DoseLogFacade {
         doseLogService.uncheck(scheduleId, scheduledDate);
     }
 
+    // 복용 기록 한 건 삭제. 권한은 Service 안에서 AccessScope 로 검사한다
+    @Transactional
+    public void deleteDoseLog(Long actorId, Long doseLogId) {
+        AccessScope scope = careRelationService.getAccessScope(actorId);
+        doseLogService.deleteDoseLog(scope, doseLogId);
+    }
+
     /**
      * 그 날짜의 복용 현황. 약 이름 · 예정 시각 · 복용 기록을 서버가 합쳐서 내보낸다.
      * 복용 상태(예정/완료/놓침)는 "지금 몇 시인가"에 따라 달라져서 클라이언트가 계산한다.
