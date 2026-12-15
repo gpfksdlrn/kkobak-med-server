@@ -26,4 +26,12 @@ public interface DoseLogRepository {
 
     // 이 주인(userId)의 약들의 복용 시간에 대한, 특정 날짜의 복용 기록 전부
     List<DoseLog> findAllByUserIdAndDate(Long userId, LocalDate date);
+
+    /**
+     * 그 날짜의 복용 현황 (조회 전용). 약 이름까지 붙여서 한 번에 돌려준다.
+     * 두 곳에서 모은다: 그 날짜에 복용 기간인 요법의 복용 시간들, 그리고 그 날짜의 복용 기록들.
+     * 뒤쪽이 필요한 이유는 요법 날짜가 바뀌어 더 이상 활성이 아닌 기록(고아)과
+     * 복용 시간이 없는 필요시 복용(PRN)이 앞쪽에 안 잡히기 때문이다.
+     */
+    List<DailyDose> findDailyDoses(Long userId, LocalDate date);
 }
