@@ -22,8 +22,20 @@ public interface MedicationApiSpec {
     String PATIENT_ID_DESCRIPTION = "가족이 돌보는 환자의 약을 다룰 때 그 환자의 사용자 id. 내 약이면 비워 둔다. "
             + "수락된 가족 연결이 없으면 404 PATIENT_NOT_FOUND";
 
-    String REQUEST_EXAMPLE = "{\"name\": \"타이레놀\", \"dosageText\": \"1정\", \"mealTiming\": \"AFTER_MEAL\", "
-            + "\"startDate\": \"2026-11-01\", \"endDate\": \"2026-11-30\", \"times\": [\"08:00\", \"20:00\"]}";
+    String DATE_DESCRIPTION = "복용 상태(복용 중/복용 종료/요법 없음)를 판정할 기준 날짜. "
+            + "서버는 '오늘'을 계산하지 않으므로 클라이언트가 보낸다. 비우면 status 가 null 로 내려온다";
+
+    String REGIMEN_REQUEST_EXAMPLE = "{\"dosingType\": \"SCHEDULED\", \"startDate\": \"2026-12-08\", "
+            + "\"endDate\": \"2026-12-13\", \"times\": [\"09:00\", \"21:00\"]}";
+
+    String REGIMEN_CREATED_EXAMPLE = "{\"success\": true, \"data\": {\"id\": 7, \"dosingType\": \"SCHEDULED\", "
+            + "\"startDate\": \"2026-12-08\", \"endDate\": \"2026-12-13\", "
+            + "\"schedules\": [{\"id\": 11, \"time\": \"09:00\"}]}, \"error\": null}";
+
+    String INVALID_TIMES_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"INVALID_DOSING_TIMES\", "
+            + "\"message\": \"복용 방식에 맞지 않는 복용 시간입니다.\"}}";
+
+    String REQUEST_EXAMPLE = "{\"name\": \"타이레놀\", \"dosageText\": \"1정\", \"mealTiming\": \"AFTER_MEAL\"}";
 
     String MEDICATION_EXAMPLE = "{\"success\": true, \"data\": {\"id\": 1, \"name\": \"타이레놀\", \"dosageText\": \"1정\", "
             + "\"mealTiming\": \"AFTER_MEAL\", \"startDate\": \"2026-11-01\", \"endDate\": \"2026-11-30\", "
@@ -52,18 +64,8 @@ public interface MedicationApiSpec {
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE)))
     com.kkobak.server.global.response.ApiResponse<List<MedicationResponse>> getMedications(
             @Parameter(hidden = true) Long userId,
-            @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId);
-
-    @Operation(summary = "특정 날짜에 복용 중인 약",
-            description = "시작일 <= date <= 종료일(종료일 없으면 시작일 이후 전부)인 약과 복용 시간을 조회합니다. 홈 화면의 '오늘 먹을 약'에 씁니다.")
-    @ApiResponse(responseCode = "200", description = "성공",
-            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = MEDICATION_LIST_EXAMPLE)))
-    @ApiResponse(responseCode = "400", description = "date 누락 또는 형식 오류 (yyyy-MM-dd)",
-            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = INVALID_INPUT_EXAMPLE)))
-    com.kkobak.server.global.response.ApiResponse<List<MedicationResponse>> getActiveMedications(
-            @Parameter(hidden = true) Long userId,
             @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId,
-            @Parameter(description = "조회할 날짜 (yyyy-MM-dd)", example = "2026-11-01") LocalDate date);
+            @Parameter(description = DATE_DESCRIPTION, example = "2026-12-08") LocalDate date);
 
     @Operation(summary = "약 상세", description = "약 한 건을 조회합니다. 내 약이거나, 수락된 가족으로서 돌보는 환자의 약이면 볼 수 있습니다. 그 밖의 약과 없는 약은 똑같이 404 로 응답합니다.")
     @ApiResponse(responseCode = "200", description = "성공",
@@ -72,7 +74,8 @@ public interface MedicationApiSpec {
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = NOT_FOUND_EXAMPLE)))
     com.kkobak.server.global.response.ApiResponse<MedicationResponse> getMedication(
             @Parameter(hidden = true) Long userId,
-            @Parameter(description = "약 id", example = "1") Long medicationId);
+            @Parameter(description = "약 id", example = "1") Long medicationId,
+            @Parameter(description = DATE_DESCRIPTION, example = "2026-12-08") LocalDate date);
 
     @Operation(summary = "약 등록",
             description = "약과 복용 시간을 함께 등록합니다. times 는 \"HH:mm\" 형식이고 1개 이상 필요합니다. "
@@ -86,6 +89,7 @@ public interface MedicationApiSpec {
     com.kkobak.server.global.response.ApiResponse<MedicationResponse> createMedication(
             @Parameter(hidden = true) Long userId,
             @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId,
+            @Parameter(description = DATE_DESCRIPTION, example = "2026-12-08") LocalDate date,
             MedicationRequest request);
 
     @Operation(summary = "약 수정",
@@ -102,6 +106,7 @@ public interface MedicationApiSpec {
     com.kkobak.server.global.response.ApiResponse<MedicationResponse> updateMedication(
             @Parameter(hidden = true) Long userId,
             @Parameter(description = "약 id", example = "1") Long medicationId,
+            @Parameter(description = DATE_DESCRIPTION, example = "2026-12-08") LocalDate date,
             MedicationRequest request);
 
     @Operation(summary = "약 삭제", description = "약을 삭제합니다. 복용 시간과 복용 기록도 함께 삭제됩니다.")
@@ -112,4 +117,22 @@ public interface MedicationApiSpec {
     com.kkobak.server.global.response.ApiResponse<Void> deleteMedication(
             @Parameter(hidden = true) Long userId,
             @Parameter(description = "약 id", example = "1") Long medicationId);
+
+    @Operation(summary = "복약 요법 등록",
+            description = "이 약에 새 복용 요법을 더합니다. 기존 요법은 그대로 남습니다 — 같은 약을 다시 복용할 때 "
+                    + "요법을 추가하면 과거 복용 기록과 섞이지 않습니다.\n\n"
+                    + "정해진 시간 복용(SCHEDULED)은 times 가 하나 이상이어야 하고, "
+                    + "필요시 복용(AS_NEEDED)은 times 가 비어 있어야 합니다.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = REGIMEN_REQUEST_EXAMPLE))))
+    @ApiResponse(responseCode = "201", description = "등록 성공",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = REGIMEN_CREATED_EXAMPLE)))
+    @ApiResponse(responseCode = "400", description = "복용 방식과 복용 시간이 맞지 않거나 종료일이 시작일보다 빠름",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = INVALID_TIMES_EXAMPLE)))
+    @ApiResponse(responseCode = "404", description = "없는 약 또는 남의 약",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = NOT_FOUND_EXAMPLE)))
+    com.kkobak.server.global.response.ApiResponse<RegimenResponse> createRegimen(
+            @Parameter(hidden = true) Long userId,
+            @Parameter(description = "요법을 더할 약 id", example = "3") Long medicationId,
+            RegimenRequest request);
 }

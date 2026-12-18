@@ -75,12 +75,13 @@ class MedicationRepositoryAdapterTest {
         return medicationRepository.save(medication);
     }
 
+    // 이 테스트의 약들은 요법을 하나만 갖도록 만든다 (여러 요법은 RegimenApiTest 에서 본다)
     private Regimen regimenOf(Medication medication) {
-        return medication.getOnlyRegimen();
+        return medication.getRegimens().get(0);
     }
 
     private List<Schedule> schedulesOf(Medication medication) {
-        return medication.getOnlyRegimen().getSchedules();
+        return medication.getRegimens().get(0).getSchedules();
     }
 
     @Test

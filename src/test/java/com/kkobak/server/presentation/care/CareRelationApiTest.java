@@ -40,8 +40,9 @@ import com.kkobak.server.domain.user.UserRepository;
 class CareRelationApiTest extends ApiTestSupport {
 
     private static final Instant USER_CREATED_AT = Instant.parse("2026-11-01T00:00:00Z");
-    private static final String MEDICATION_JSON = "{\"name\": \"%s\", \"dosageText\": \"1정\", \"mealTiming\": \"AFTER_MEAL\", "
-            + "\"startDate\": \"2026-11-01\", \"endDate\": \"2026-11-30\", \"times\": [\"08:00\"]}";
+    private static final String MEDICATION_JSON = "{\"name\": \"%s\", \"dosageText\": \"1정\", \"mealTiming\": \"AFTER_MEAL\"}";
+    private static final String REGIMEN_JSON = "{\"dosingType\": \"SCHEDULED\", \"startDate\": \"2026-11-01\", "
+            + "\"endDate\": \"2026-11-30\", \"times\": [\"08:00\"]}";
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -83,14 +84,23 @@ class CareRelationApiTest extends ApiTestSupport {
         return relationId;
     }
 
-    // 약을 등록하고 응답을 돌려준다 (patientId 가 있으면 그 환자의 약으로)
+    /**
+     * 약과 복용 요법을 등록하고, 약 상세 응답을 돌려준다 (patientId 가 있으면 그 환자의 약으로).
+     * 상세로 돌려주는 이유: 등록 응답에는 요법이 아직 없어서 복용 시간 id 를 꺼낼 수 없다.
+     */
     private MvcResult createMedication(Long actorId, Long targetPatientId, String name) throws Exception {
         MockHttpServletRequestBuilder request = post("/api/medications").contentType(MediaType.APPLICATION_JSON)
                 .content(String.format(MEDICATION_JSON, name));
         if (targetPatientId != null) {
             request.param("patientId", String.valueOf(targetPatientId));
         }
-        return perform(request, actorId).andExpect(status().isCreated()).andReturn();
+        MvcResult created = perform(request, actorId).andExpect(status().isCreated()).andReturn();
+        Long medicationId = readLong(created, "$.data.id");
+
+        perform(post("/api/medications/" + medicationId + "/regimens").contentType(MediaType.APPLICATION_JSON)
+                .content(REGIMEN_JSON), actorId).andExpect(status().isCreated());
+
+        return perform(get("/api/medications/" + medicationId), actorId).andExpect(status().isOk()).andReturn();
     }
 
     @Test

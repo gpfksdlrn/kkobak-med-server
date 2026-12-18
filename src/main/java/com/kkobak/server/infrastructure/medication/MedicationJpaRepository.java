@@ -32,6 +32,10 @@ interface MedicationJpaRepository extends JpaRepository<Medication, Long> {
     @Query("select m from Medication m join m.regimens r join r.schedules s where s.id = :scheduleId")
     Optional<Medication> findByScheduleId(@Param("scheduleId") Long scheduleId);
 
+    // 요법 하나 + 약 (주인 확인용). fetch 로 가져와야 트랜잭션 밖에서 안 터진다
+    @Query("select r from Regimen r join fetch r.medication where r.id = :regimenId")
+    Optional<Regimen> findRegimenById(@Param("regimenId") Long regimenId);
+
     // 복용 시간이 속한 요법. 그 날짜가 복용 기간인지 보려면 약이 아니라 요법이 필요하다.
     @Query("select r from Regimen r join r.schedules s where s.id = :scheduleId")
     Optional<Regimen> findRegimenByScheduleId(@Param("scheduleId") Long scheduleId);

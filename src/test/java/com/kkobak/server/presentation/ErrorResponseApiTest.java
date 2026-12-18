@@ -90,8 +90,7 @@ class ErrorResponseApiTest extends ApiTestSupport {
 
     @Test
     void 정의되지_않은_복용_방법_값은_400을_응답한다() throws Exception {
-        String json = "{\"name\": \"약\", \"mealTiming\": \"AFTER_DINNER\", \"startDate\": \"2026-11-01\","
-                + "\"times\": [\"08:00\"]}";
+        String json = "{\"name\": \"약\", \"mealTiming\": \"AFTER_DINNER\"}";
 
         mockMvc.perform(post("/api/medications")
                         .header(HttpHeaders.AUTHORIZATION, bearer(1L))

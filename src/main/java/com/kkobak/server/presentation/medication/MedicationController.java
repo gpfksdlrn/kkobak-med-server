@@ -20,6 +20,7 @@ import com.kkobak.server.application.medication.MedicationFacade;
 import com.kkobak.server.application.medication.MedicationResult;
 import com.kkobak.server.global.response.ApiResponse;
 import com.kkobak.server.global.security.LoginUserId;
+import com.kkobak.server.application.medication.RegimenResult;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,27 +41,19 @@ public class MedicationController implements MedicationApiSpec {
     @Override
     @GetMapping
     public ApiResponse<List<MedicationResponse>> getMedications(@LoginUserId Long userId,
-                                                                @RequestParam(required = false) Long patientId) {
-        List<MedicationResult> results = medicationFacade.getMedications(userId, patientId);
+                                                                @RequestParam(required = false) Long patientId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        List<MedicationResult> results = medicationFacade.getMedications(userId, patientId, date);
         return ApiResponse.success(MedicationResponse.fromList(results));
     }
 
-    // 특정 날짜에 복용 중인 약 (예: /api/medications/active?date=2026-11-01)
-    @Override
-    @GetMapping("/active")
-    public ApiResponse<List<MedicationResponse>> getActiveMedications(
-            @LoginUserId Long userId,
-            @RequestParam(required = false) Long patientId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        List<MedicationResult> results = medicationFacade.getActiveMedications(userId, patientId, date);
-        return ApiResponse.success(MedicationResponse.fromList(results));
-    }
 
     @Override
     @GetMapping("/{medicationId}")
     public ApiResponse<MedicationResponse> getMedication(@LoginUserId Long userId,
-                                                         @PathVariable Long medicationId) {
-        MedicationResult result = medicationFacade.getMedication(userId, medicationId);
+                                                         @PathVariable Long medicationId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        MedicationResult result = medicationFacade.getMedication(userId, medicationId, date);
         return ApiResponse.success(MedicationResponse.from(result));
     }
 
@@ -69,8 +62,9 @@ public class MedicationController implements MedicationApiSpec {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<MedicationResponse> createMedication(@LoginUserId Long userId,
                                                             @RequestParam(required = false) Long patientId,
+                                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                                             @Valid @RequestBody MedicationRequest request) {
-        MedicationResult result = medicationFacade.createMedication(userId, patientId, request.toCommand());
+        MedicationResult result = medicationFacade.createMedication(userId, patientId, date, request.toCommand());
         return ApiResponse.success(MedicationResponse.from(result));
     }
 
@@ -78,9 +72,21 @@ public class MedicationController implements MedicationApiSpec {
     @PutMapping("/{medicationId}")
     public ApiResponse<MedicationResponse> updateMedication(@LoginUserId Long userId,
                                                             @PathVariable Long medicationId,
+                                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                                             @Valid @RequestBody MedicationRequest request) {
-        MedicationResult result = medicationFacade.updateMedication(userId, medicationId, request.toCommand());
+        MedicationResult result = medicationFacade.updateMedication(userId, medicationId, date, request.toCommand());
         return ApiResponse.success(MedicationResponse.from(result));
+    }
+
+    // 약에 새 복용 요법을 더한다. 기존 요법은 그대로 둔다
+    @Override
+    @PostMapping("/{medicationId}/regimens")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<RegimenResponse> createRegimen(@LoginUserId Long userId,
+                                                      @PathVariable Long medicationId,
+                                                      @Valid @RequestBody RegimenRequest request) {
+        return ApiResponse.success(RegimenResponse.from(
+                medicationFacade.createRegimen(userId, medicationId, request.toCommand())));
     }
 
     @Override

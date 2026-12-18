@@ -76,7 +76,7 @@ class DoseLogUncheckApiTest extends ApiTestSupport {
         Regimen regimen = medication.addRegimen(DosingType.SCHEDULED,
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), NOW);
         regimen.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), NOW);
-        return medicationRepository.save(medication).getOnlyRegimen().getSchedules().get(0).getId();
+        return medicationRepository.save(medication).getRegimens().get(0).getSchedules().get(0).getId();
     }
 
     private ResultActions checkDose(Long userId, Long scheduleId, String date) throws Exception {

@@ -72,7 +72,7 @@ class DailyDoseApiTest extends ApiTestSupport {
         Medication medication = new Medication(userId, name, "1정", MealTiming.AFTER_MEAL, NOW);
         Regimen regimen = medication.addRegimen(DosingType.SCHEDULED, startDate, endDate, NOW);
         regimen.replaceScheduleTimes(Arrays.asList(times), NOW);
-        return medicationRepository.save(medication).getOnlyRegimen();
+        return medicationRepository.save(medication).getRegimens().get(0);
     }
 
     private ResultActions getDaily(Long userId, String date) throws Exception {

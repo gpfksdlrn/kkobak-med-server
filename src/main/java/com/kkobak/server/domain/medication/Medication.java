@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import org.hibernate.annotations.BatchSize;
 
@@ -92,13 +93,30 @@ public class Medication {
     }
 
     /**
-     * 지금(1단계)은 약 하나에 요법이 하나다. 응답 모양을 바꾸지 않으려고 그 하나를 꺼내 쓴다.
-     * 2단계에서 한 약에 요법을 여러 개 등록할 수 있게 되면 이 메서드를 쓰는 곳을 모두 걷어낸다.
+     * 그 날짜 기준의 복용 상태. 저장하지 않고 요법들을 훑어서 계산한다.
+     * '오늘'은 서버가 정하지 않고 클라이언트가 보낸 날짜를 쓴다 (프로젝트 규칙).
      */
-    public Regimen getOnlyRegimen() {
+    public MedicationStatus statusOn(LocalDate date) {
         if (regimens.isEmpty()) {
-            throw new IllegalStateException("약에는 복약 요법이 최소 하나 있어야 한다. medicationId=" + id);
+            return MedicationStatus.NO_REGIMEN;
         }
-        return regimens.get(0);
+        for (Regimen regimen : regimens) {
+            if (regimen.isActiveOn(date)) {
+                return MedicationStatus.ONGOING;
+            }
+        }
+        return MedicationStatus.FINISHED;
+    }
+
+    /**
+     * 가장 최근에 시작한 요법. 요법이 없으면 비어 있다.
+     * 목록 화면에서 "마지막으로 어떻게 먹었나" 를 보여줄 때와, 과도기 응답 필드를 채울 때 쓴다.
+     */
+    public Optional<Regimen> getLatestRegimen() {
+        if (regimens.isEmpty()) {
+            return Optional.empty();
+        }
+        // @OrderBy("startDate ASC, id ASC") 라 마지막 것이 가장 최근이다
+        return Optional.of(regimens.get(regimens.size() - 1));
     }
 }

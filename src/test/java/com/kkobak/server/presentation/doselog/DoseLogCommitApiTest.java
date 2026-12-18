@@ -72,16 +72,26 @@ class DoseLogCommitApiTest extends ApiTestSupport {
         jdbcTemplate.update("delete from users where email like ?", EMAIL_PREFIX + "%");
     }
 
+    // 약을 등록하고 요법까지 더해서 복용 시간 id 를 꺼낸다 (복용 시간은 요법에 붙는다)
     private Long createMedicationAndGetScheduleId(Long userId, String name) throws Exception {
-        String json = "{\"name\": \"" + name + "\", \"mealTiming\": \"NONE\", \"startDate\": \"2026-11-01\","
-                + "\"times\": [\"08:00\"]}";
-        MvcResult result = mockMvc.perform(post("/api/medications")
+        String medicationJson = "{\"name\": \"" + name + "\", \"mealTiming\": \"NONE\"}";
+        MvcResult created = mockMvc.perform(post("/api/medications")
                         .header(HttpHeaders.AUTHORIZATION, bearer(userId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json))
+                        .content(medicationJson))
                 .andExpect(status().isCreated())
                 .andReturn();
-        List<Number> scheduleIds = JsonPath.read(result.getResponse().getContentAsString(), "$.data.schedules[*].id");
+        Number medicationId = JsonPath.read(created.getResponse().getContentAsString(), "$.data.id");
+
+        String regimenJson = "{\"dosingType\": \"SCHEDULED\", \"startDate\": \"2026-11-01\","
+                + "\"times\": [\"08:00\"]}";
+        MvcResult regimen = mockMvc.perform(post("/api/medications/" + medicationId.longValue() + "/regimens")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(regimenJson))
+                .andExpect(status().isCreated())
+                .andReturn();
+        List<Number> scheduleIds = JsonPath.read(regimen.getResponse().getContentAsString(), "$.data.schedules[*].id");
         return scheduleIds.get(0).longValue();
     }
 
