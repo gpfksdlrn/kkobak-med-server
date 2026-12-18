@@ -34,12 +34,9 @@ public class MedicationService {
     public Medication create(AccessScope scope, Long patientId, MedicationCommand command) {
         Long ownerId = scope.resolveTargetUserId(patientId);
         Instant now = clock.instant();
+        // 약은 정체만 갖고 생긴다. 복용 기간과 시간은 요법으로 따로 등록한다 (요법 0개인 약이 허용된다)
         Medication medication = new Medication(ownerId, command.getName(), command.getDosageText(),
                 command.getMealTiming(), now);
-        // 1단계: 약을 등록하면 복약 요법 하나가 함께 생긴다 (기간과 복용 시간은 요법이 들고 있다)
-        Regimen regimen = medication.addRegimen(DosingType.SCHEDULED,
-                command.getStartDate(), command.getEndDate(), now);
-        regimen.replaceScheduleTimes(command.getTimes(), now);
         return medicationRepository.save(medication);
     }
 
@@ -81,24 +78,10 @@ public class MedicationService {
         return medicationRepository.findAllByUserId(scope.resolveTargetUserId(patientId));
     }
 
-    public List<Medication> getActiveMedications(AccessScope scope, Long patientId, LocalDate date) {
-        return medicationRepository.findActiveByUserIdAndDate(scope.resolveTargetUserId(patientId), date);
-    }
-
     // 변경 내용은 트랜잭션이 끝날 때 JPA 가 알아서 UPDATE 한다 (변경 감지). 그래서 save 를 다시 부르지 않는다.
     public Medication update(AccessScope scope, Long medicationId, MedicationCommand command) {
         Medication medication = getAccessibleMedication(scope, medicationId);
-        Instant now = clock.instant();
-        // 기간을 먼저 검증한다. 이름을 먼저 바꾸고 나서 기간이 틀려 예외가 나면,
-        // 롤백돼도 같은 트랜잭션 안에서는 바뀐 값이 그대로 보인다 (실제로 테스트가 잡았다).
-        Regimen.validatePeriod(command.getStartDate(), command.getEndDate());
-        medication.update(command.getName(), command.getDosageText(), command.getMealTiming(), now);
-        // 1단계: 요법이 하나뿐이라 그 하나의 기간과 복용 시간을 고친다
-        Regimen regimen = medication.getOnlyRegimen();
-        regimen.updatePeriod(command.getStartDate(), command.getEndDate(), now);
-        regimen.replaceScheduleTimes(command.getTimes(), now);
-        // 새로 추가된 복용 시간은 DB 에 들어가야 id 가 생긴다. 응답에 id 를 담으려고 바로 반영한다.
-        medicationRepository.flush();
+        medication.update(command.getName(), command.getDosageText(), command.getMealTiming(), clock.instant());
         return medication;
     }
 

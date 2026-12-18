@@ -44,6 +44,11 @@ public class MedicationRepositoryAdapter implements MedicationRepository {
     }
 
     @Override
+    public Optional<Regimen> findRegimenById(Long regimenId) {
+        return medicationJpaRepository.findRegimenById(regimenId);
+    }
+
+    @Override
     public Optional<Regimen> findRegimenByScheduleId(Long scheduleId) {
         return medicationJpaRepository.findRegimenByScheduleId(scheduleId);
     }

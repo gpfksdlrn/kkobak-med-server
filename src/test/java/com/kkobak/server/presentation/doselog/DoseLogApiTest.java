@@ -75,7 +75,7 @@ class DoseLogApiTest extends ApiTestSupport {
         Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE, NOW);
         Regimen regimen = medication.addRegimen(DosingType.SCHEDULED, startDate, endDate, NOW);
         regimen.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), NOW);
-        return medicationRepository.save(medication).getOnlyRegimen().getSchedules().get(0).getId();
+        return medicationRepository.save(medication).getRegimens().get(0).getSchedules().get(0).getId();
     }
 
     private ResultActions checkDose(Long userId, Long scheduleId, String scheduledDate) throws Exception {

@@ -31,6 +31,8 @@ public enum ErrorCode {
     MEDICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "약을 찾을 수 없습니다."),
     INVALID_MEDICATION_PERIOD(HttpStatus.BAD_REQUEST, "종료일은 시작일보다 빠를 수 없습니다."),
     SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "복용 시간을 찾을 수 없습니다."),
+    REGIMEN_NOT_FOUND(HttpStatus.NOT_FOUND, "복약 요법을 찾을 수 없습니다."),
+    INVALID_DOSING_TIMES(HttpStatus.BAD_REQUEST, "복용 방식에 맞지 않는 복용 시간입니다."),
 
     // 가족 연결
     CANNOT_INVITE_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 초대할 수 없습니다."),

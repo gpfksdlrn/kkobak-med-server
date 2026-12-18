@@ -60,7 +60,7 @@ class DoseLogRepositoryAdapterTest {
         Medication medication = new Medication(userId, "약", null, MealTiming.NONE, NOW);
         Regimen regimen = medication.addRegimen(DosingType.SCHEDULED, TODAY, null, NOW);
         regimen.replaceScheduleTimes(Arrays.asList(LocalTime.of(8, 0)), NOW);
-        return medicationRepository.save(medication).getOnlyRegimen();
+        return medicationRepository.save(medication).getRegimens().get(0);
     }
 
     private Long scheduleIdOf(Regimen regimen) {

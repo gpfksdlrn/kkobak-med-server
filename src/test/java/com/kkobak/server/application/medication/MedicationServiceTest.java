@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,6 +24,7 @@ import com.kkobak.server.domain.medication.DosingType;
 import com.kkobak.server.domain.medication.MealTiming;
 import com.kkobak.server.domain.medication.Medication;
 import com.kkobak.server.domain.medication.MedicationRepository;
+import com.kkobak.server.domain.medication.MedicationStatus;
 import com.kkobak.server.domain.medication.Regimen;
 import com.kkobak.server.global.exception.BusinessException;
 import com.kkobak.server.global.exception.ErrorCode;
@@ -60,21 +60,22 @@ class MedicationServiceTest {
     }
 
     private MedicationCommand createCommand(String name) {
-        return new MedicationCommand(name, "1정", MealTiming.AFTER_MEAL, LocalDate.of(2026, 11, 1), null,
-                Arrays.asList(LocalTime.of(8, 0), LocalTime.of(20, 0)));
+        return new MedicationCommand(name, "1정", MealTiming.AFTER_MEAL);
     }
 
+    // 잡는 버그: 약 등록이 복약 요법까지 멋대로 만들어서, 요법을 따로 등록하면 빈 요법이 하나 더 생기는 것
     @Test
-    void 약을_등록하면_주인과_복용_시간과_등록_시각이_채워진다() {
+    void 약을_등록하면_요법_없이_약의_정체만_저장된다() {
         when(medicationRepository.save(any(Medication.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Medication created = medicationService.create(scopeOf(OWNER_ID), null, createCommand("타이레놀"));
 
         assertThat(created.getUserId()).isEqualTo(OWNER_ID);
-        // 기간과 복용 시간은 약이 아니라 함께 생긴 복약 요법이 들고 있다
-        assertThat(created.getRegimens()).hasSize(1);
-        assertThat(created.getOnlyRegimen().getStartDate()).isEqualTo(LocalDate.of(2026, 11, 1));
-        assertThat(created.getOnlyRegimen().getSchedules()).hasSize(2);
+        assertThat(created.getName()).isEqualTo("타이레놀");
+        assertThat(created.getMealTiming()).isEqualTo(MealTiming.AFTER_MEAL);
+        // 복용 기간과 시간은 요법이 들고 있다. 약만 등록한 시점에는 요법이 0개다.
+        assertThat(created.getRegimens()).isEmpty();
+        assertThat(created.statusOn(LocalDate.of(2026, 11, 1))).isEqualTo(MedicationStatus.NO_REGIMEN);
         assertThat(created.getCreatedAt()).isEqualTo(NOW);
     }
 
@@ -114,31 +115,24 @@ class MedicationServiceTest {
         verify(medicationRepository, never()).delete(any(Medication.class));
     }
 
-    // 11월 한 달짜리 요법을 가진 약
-    private Medication novemberMedicationOf(Long userId) {
+    // 11월 한 달짜리 요법을 가진 약을 만들어, 복용 시간으로 약과 요법을 둘 다 찾을 수 있게 가짜 저장소를 맞춘다
+    private Regimen stubScheduleOwner(Long userId) {
         Medication medication = new Medication(userId, "타이레놀", null, MealTiming.NONE, NOW);
-        medication.addRegimen(DosingType.SCHEDULED,
+        Regimen regimen = medication.addRegimen(DosingType.SCHEDULED,
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), NOW);
-        return medication;
-    }
-
-    // 복용 시간으로 약과 요법을 둘 다 찾을 수 있게 가짜 저장소를 맞춘다
-    private Medication stubScheduleOwner(Long userId) {
-        Medication medication = novemberMedicationOf(userId);
         when(medicationRepository.findByScheduleId(5L)).thenReturn(Optional.of(medication));
-        when(medicationRepository.findRegimenByScheduleId(5L))
-                .thenReturn(Optional.of(medication.getOnlyRegimen()));
-        return medication;
+        when(medicationRepository.findRegimenByScheduleId(5L)).thenReturn(Optional.of(regimen));
+        return regimen;
     }
 
     // 잡는 버그: 복용 기간 안의 날짜인데도 체크를 막는 것
     @Test
     void 복용_기간_안의_날짜면_내_요법을_돌려준다() {
-        Medication myMedication = stubScheduleOwner(OWNER_ID);
+        Regimen myRegimen = stubScheduleOwner(OWNER_ID);
 
         Regimen found = medicationService.getAccessibleActiveRegimenByScheduleId(scopeOf(OWNER_ID), 5L, LocalDate.of(2026, 11, 30));
 
-        assertThat(found).isSameAs(myMedication.getOnlyRegimen());
+        assertThat(found).isSameAs(myRegimen);
     }
 
     // 잡는 버그: 복용 기간이 끝난 날짜에 체크가 통과하는 것

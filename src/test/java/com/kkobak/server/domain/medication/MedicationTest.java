@@ -64,11 +64,39 @@ class MedicationTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
+    // 잡는 버그: 요법을 아직 등록하지 않은 약이 "복용 종료"로 보여서, 지난 약 목록에 섞이는 것
     @Test
-    void 요법이_없는_약에서_요법을_꺼내면_예외가_난다() {
+    void 요법이_없는_약의_상태는_NO_REGIMEN_이다() {
         Medication medication = createMedication();
 
-        assertThatThrownBy(() -> medication.getOnlyRegimen())
-                .isInstanceOf(IllegalStateException.class);
+        assertThat(medication.statusOn(LocalDate.of(2026, 11, 1))).isEqualTo(MedicationStatus.NO_REGIMEN);
+        assertThat(medication.getLatestRegimen()).isEmpty();
+    }
+
+    // 잡는 버그: 요법 여러 개 중 하나만 보고 상태를 정해서, 다시 복용 중인 약이 "복용 종료"로 남는 것
+    @Test
+    void 요법_하나라도_그_날짜의_복용_기간이면_상태는_ONGOING_이다() {
+        Medication medication = createMedication();
+        medication.addRegimen(DosingType.SCHEDULED,
+                LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 10), NOW);
+        medication.addRegimen(DosingType.SCHEDULED,
+                LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 13), NOW);
+
+        // 11월 요법은 끝났지만 12월 요법의 기간이라 복용 중이다
+        assertThat(medication.statusOn(LocalDate.of(2026, 12, 10))).isEqualTo(MedicationStatus.ONGOING);
+        // 두 요법 사이의 날짜는 어느 기간도 아니라 복용 종료다
+        assertThat(medication.statusOn(LocalDate.of(2026, 11, 20))).isEqualTo(MedicationStatus.FINISHED);
+    }
+
+    // 잡는 버그: 가장 최근 요법 대신 첫 요법을 집어서, 목록에 지난달 복용 시간이 뜨는 것
+    @Test
+    void 가장_최근_요법은_시작일이_늦은_요법이다() {
+        Medication medication = createMedication();
+        medication.addRegimen(DosingType.SCHEDULED,
+                LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 10), NOW);
+        Regimen december = medication.addRegimen(DosingType.SCHEDULED,
+                LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 13), NOW);
+
+        assertThat(medication.getLatestRegimen()).containsSame(december);
     }
 }

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kkobak.server.application.care.CareRelationService;
 import com.kkobak.server.domain.care.AccessScope;
+import com.kkobak.server.domain.medication.Medication;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,36 +24,47 @@ import lombok.RequiredArgsConstructor;
 public class MedicationFacade {
 
     private final MedicationService medicationService;
+    private final RegimenService regimenService;
     private final CareRelationService careRelationService;
 
     @Transactional
-    public MedicationResult createMedication(Long actorId, Long patientId, MedicationCommand command) {
+    public MedicationResult createMedication(Long actorId, Long patientId, LocalDate date,
+                                             MedicationCommand command) {
         AccessScope scope = careRelationService.getAccessScope(actorId);
-        return MedicationResult.from(medicationService.create(scope, patientId, command));
+        return MedicationResult.from(medicationService.create(scope, patientId, command), date);
     }
 
     @Transactional(readOnly = true)
-    public MedicationResult getMedication(Long actorId, Long medicationId) {
+    public MedicationResult getMedication(Long actorId, Long medicationId, LocalDate date) {
         AccessScope scope = careRelationService.getAccessScope(actorId);
-        return MedicationResult.from(medicationService.getAccessibleMedication(scope, medicationId));
+        return MedicationResult.from(medicationService.getAccessibleMedication(scope, medicationId), date);
     }
 
     @Transactional(readOnly = true)
-    public List<MedicationResult> getMedications(Long actorId, Long patientId) {
+    public List<MedicationResult> getMedications(Long actorId, Long patientId, LocalDate date) {
         AccessScope scope = careRelationService.getAccessScope(actorId);
-        return MedicationResult.fromList(medicationService.getMedications(scope, patientId));
-    }
-
-    @Transactional(readOnly = true)
-    public List<MedicationResult> getActiveMedications(Long actorId, Long patientId, LocalDate date) {
-        AccessScope scope = careRelationService.getAccessScope(actorId);
-        return MedicationResult.fromList(medicationService.getActiveMedications(scope, patientId, date));
+        return MedicationResult.fromList(medicationService.getMedications(scope, patientId), date);
     }
 
     @Transactional
-    public MedicationResult updateMedication(Long actorId, Long medicationId, MedicationCommand command) {
+    public MedicationResult updateMedication(Long actorId, Long medicationId, LocalDate date,
+                                             MedicationCommand command) {
         AccessScope scope = careRelationService.getAccessScope(actorId);
-        return MedicationResult.from(medicationService.update(scope, medicationId, command));
+        return MedicationResult.from(medicationService.update(scope, medicationId, command), date);
+    }
+
+    // 약에 새 복용 요법을 더한다. 기존 요법은 그대로 둔다.
+    @Transactional
+    public RegimenResult createRegimen(Long actorId, Long medicationId, RegimenCommand command) {
+        AccessScope scope = careRelationService.getAccessScope(actorId);
+        Medication medication = medicationService.getAccessibleMedication(scope, medicationId);
+        return RegimenResult.from(regimenService.create(medication, command));
+    }
+
+    @Transactional
+    public RegimenResult updateRegimen(Long actorId, Long regimenId, RegimenCommand command) {
+        AccessScope scope = careRelationService.getAccessScope(actorId);
+        return RegimenResult.from(regimenService.update(scope, regimenId, command));
     }
 
     @Transactional

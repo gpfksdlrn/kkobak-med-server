@@ -64,39 +64,57 @@ class DoseLogFlowApiTest extends ApiTestSupport {
         otherUserId = userRepository.save(new User("flow-other@example.com", "남", "sub-flow-other", USER_CREATED_AT)).getId();
     }
 
-    private String medicationJson(String startDate, String endDate, String times) {
+    private String regimenJson(String startDate, String endDate, String times) {
         String endDateValue = endDate == null ? "null" : "\"" + endDate + "\"";
-        return "{\"name\": \"타이레놀\", \"dosageText\": \"1정\", \"mealTiming\": \"AFTER_MEAL\","
+        return "{\"dosingType\": \"SCHEDULED\","
                 + "\"startDate\": \"" + startDate + "\", \"endDate\": " + endDateValue + ","
                 + "\"times\": [" + times + "]}";
     }
 
-    private Long createMedication(Long userId, String json) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/medications")
+    // 화면이 하는 순서 그대로: 약을 먼저 등록하고, 그 약에 복용 요법을 더한다. 약 id 를 돌려준다.
+    private Long createMedication(Long userId, String startDate, String endDate, String times) throws Exception {
+        MvcResult created = mockMvc.perform(post("/api/medications")
                         .header(HttpHeaders.AUTHORIZATION, bearer(userId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json))
+                        .content("{\"name\": \"타이레놀\", \"dosageText\": \"1정\", \"mealTiming\": \"AFTER_MEAL\"}"))
                 .andExpect(status().isCreated())
                 .andReturn();
-        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.data.id");
+        Number medicationId = JsonPath.read(created.getResponse().getContentAsString(), "$.data.id");
+
+        mockMvc.perform(post("/api/medications/" + medicationId.longValue() + "/regimens")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(regimenJson(startDate, endDate, times)))
+                .andExpect(status().isCreated());
+        return medicationId.longValue();
+    }
+
+    // 약 상세에서 요법 id 를 꺼낸다 (이 테스트의 약은 요법이 하나뿐이다)
+    private Long regimenIdOf(Long userId, Long medicationId) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/medications/" + medicationId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.data.regimens[0].id");
         return id.longValue();
     }
 
-    private ResultActions updateMedication(Long userId, Long medicationId, String json) throws Exception {
-        return mockMvc.perform(put("/api/medications/" + medicationId)
+    private ResultActions updateRegimen(Long userId, Long regimenId, String json) throws Exception {
+        return mockMvc.perform(put("/api/regimens/" + regimenId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
     }
 
-    // 화면이 하는 것처럼 "그날 복용 중인 약" 응답에서 복용 시간 id 를 꺼낸다
+    // 화면이 하는 것처럼 약 목록에서 "그날 복용 중인 약"의 복용 시간 id 를 꺼낸다.
+    // 목록은 이제 약을 걸러 주지 않고 status 로 알려주므로, 복용 중(ONGOING)인 약만 골라서 본다.
     private Long scheduleIdAt(Long userId, String date, String time) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/medications/active")
+        MvcResult result = mockMvc.perform(get("/api/medications")
                         .header(HttpHeaders.AUTHORIZATION, bearer(userId)).param("date", date))
                 .andExpect(status().isOk())
                 .andReturn();
         List<Number> ids = JsonPath.read(result.getResponse().getContentAsString(),
-                "$.data[*].schedules[?(@.time=='" + time + "')].id");
+                "$.data[?(@.status=='ONGOING')].regimens[*].schedules[?(@.time=='" + time + "')].id");
         assertThat(ids).as("%s 에 복용 중인 약의 %s 복용 시간", date, time).hasSize(1);
         return ids.get(0).longValue();
     }
@@ -116,7 +134,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
 
     @Test
     void 약_등록_후_목록에서_받은_복용_시간_id로_체크하고_날짜별로_다시_조회할_수_있다() throws Exception {
-        createMedication(myUserId, medicationJson("2026-11-01", null, "\"08:00\", \"20:00\""));
+        createMedication(myUserId, "2026-11-01", null, "\"08:00\", \"20:00\"");
 
         Long eveningScheduleId = scheduleIdAt(myUserId, "2026-11-15", "20:00");
         checkDose(myUserId, eveningScheduleId, "2026-11-15")
@@ -135,7 +153,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
     // 400(기간 아님)이 먼저 나가면, 남의 약의 복용 기간이 어떤지 알려주는 셈이다.
     @Test
     void 남의_복용_시간에_기간_밖_날짜로_체크해도_400이_아니라_404를_응답한다() throws Exception {
-        createMedication(otherUserId, medicationJson("2026-11-01", "2026-11-30", "\"08:00\""));
+        createMedication(otherUserId, "2026-11-01", "2026-11-30", "\"08:00\"");
         Long othersScheduleId = scheduleIdAt(otherUserId, "2026-11-15", "08:00");
 
         checkDose(myUserId, othersScheduleId, "2030-01-01")
@@ -145,7 +163,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
 
     @Test
     void 남의_복용_시간을_체크하려다_막혀도_남의_기록은_생기지_않는다() throws Exception {
-        createMedication(otherUserId, medicationJson("2026-11-01", null, "\"08:00\""));
+        createMedication(otherUserId, "2026-11-01", null, "\"08:00\"");
         Long othersScheduleId = scheduleIdAt(otherUserId, "2026-11-15", "08:00");
 
         checkDose(myUserId, othersScheduleId, "2026-11-15").andExpect(status().isNotFound());
@@ -157,7 +175,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
 
     @Test
     void 종료일_당일은_체크되고_종료일_다음날은_400이다() throws Exception {
-        createMedication(myUserId, medicationJson("2026-11-01", "2026-11-30", "\"08:00\""));
+        createMedication(myUserId, "2026-11-01", "2026-11-30", "\"08:00\"");
         Long scheduleId = scheduleIdAt(myUserId, "2026-11-30", "08:00");
 
         checkDose(myUserId, scheduleId, "2026-11-30").andExpect(status().isOk());
@@ -168,7 +186,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
 
     @Test
     void 시작일_당일은_체크되고_시작일_전날은_400이다() throws Exception {
-        createMedication(myUserId, medicationJson("2026-11-10", null, "\"08:00\""));
+        createMedication(myUserId, "2026-11-10", null, "\"08:00\"");
         Long scheduleId = scheduleIdAt(myUserId, "2026-11-10", "08:00");
 
         checkDose(myUserId, scheduleId, "2026-11-10").andExpect(status().isOk());
@@ -180,8 +198,9 @@ class DoseLogFlowApiTest extends ApiTestSupport {
     // 회귀: "안 바뀐 시간의 dose_logs 가 CASCADE 로 지워지면 안 된다" (프로젝트 결정사항)를 API 흐름 전체로 확인한다.
     // 프론트가 "08:00" 대신 "08:00:00" 으로 보내도 같은 시간으로 보아야 기록이 유지된다 (버그 노트 2번).
     @Test
-    void 약을_수정해도_안_바뀐_시간의_복용_기록은_남고_빠진_시간의_기록만_사라진다() throws Exception {
-        Long medicationId = createMedication(myUserId, medicationJson("2026-11-01", null, "\"08:00\", \"20:00\""));
+    void 요법을_수정해도_안_바뀐_시간의_복용_기록은_남고_빠진_시간의_기록만_사라진다() throws Exception {
+        Long medicationId = createMedication(myUserId, "2026-11-01", null, "\"08:00\", \"20:00\"");
+        Long regimenId = regimenIdOf(myUserId, medicationId);
         Long morningScheduleId = scheduleIdAt(myUserId, "2026-11-15", "08:00");
         Long eveningScheduleId = scheduleIdAt(myUserId, "2026-11-15", "20:00");
         checkDose(myUserId, morningScheduleId, "2026-11-15").andExpect(status().isOk());
@@ -189,7 +208,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
         flushAndClear();
 
         // 20:00 을 빼고 12:30 을 추가, 08:00 은 "08:00:00" 형태로 보낸다
-        updateMedication(myUserId, medicationId, medicationJson("2026-11-01", null, "\"08:00:00\", \"12:30\""))
+        updateRegimen(myUserId, regimenId, regimenJson("2026-11-01", null, "\"08:00:00\", \"12:30\""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.schedules", hasSize(2)));
         flushAndClear();
@@ -202,9 +221,10 @@ class DoseLogFlowApiTest extends ApiTestSupport {
     }
 
     @Test
-    void 약을_수정하면_새로_생긴_복용_시간으로_바로_체크할_수_있다() throws Exception {
-        Long medicationId = createMedication(myUserId, medicationJson("2026-11-01", null, "\"08:00\""));
-        MvcResult updated = updateMedication(myUserId, medicationId, medicationJson("2026-11-01", null, "\"08:00\", \"12:30\""))
+    void 요법을_수정하면_새로_생긴_복용_시간으로_바로_체크할_수_있다() throws Exception {
+        Long medicationId = createMedication(myUserId, "2026-11-01", null, "\"08:00\"");
+        Long regimenId = regimenIdOf(myUserId, medicationId);
+        MvcResult updated = updateRegimen(myUserId, regimenId, regimenJson("2026-11-01", null, "\"08:00\", \"12:30\""))
                 .andExpect(status().isOk())
                 .andReturn();
         List<Number> newScheduleIds = JsonPath.read(updated.getResponse().getContentAsString(),
@@ -216,7 +236,7 @@ class DoseLogFlowApiTest extends ApiTestSupport {
 
     @Test
     void 약을_삭제하면_그_약의_복용_기록도_조회되지_않는다() throws Exception {
-        Long medicationId = createMedication(myUserId, medicationJson("2026-11-01", null, "\"08:00\""));
+        Long medicationId = createMedication(myUserId, "2026-11-01", null, "\"08:00\"");
         Long scheduleId = scheduleIdAt(myUserId, "2026-11-15", "08:00");
         checkDose(myUserId, scheduleId, "2026-11-15").andExpect(status().isOk());
         flushAndClear();

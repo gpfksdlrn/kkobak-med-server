@@ -2,16 +2,14 @@ package com.kkobak.server.application.medication;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import com.kkobak.server.domain.medication.MealTiming;
 import com.kkobak.server.domain.medication.Medication;
+import com.kkobak.server.domain.medication.MedicationStatus;
 import com.kkobak.server.domain.medication.Regimen;
-import com.kkobak.server.domain.medication.Schedule;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -25,47 +23,45 @@ public class MedicationResult {
     private final String name;
     private final String dosageText;
     private final MealTiming mealTiming;
-    private final LocalDate startDate;
-    private final LocalDate endDate;
-    private final List<ScheduleResult> schedules;
+    private final MedicationStatus status;
+    private final List<RegimenResult> regimens;
     private final Instant createdAt;
     private final Instant updatedAt;
 
-    // 1단계: 기간과 복용 시간은 요법에 있지만, 응답 모양은 지금 그대로 둔다 (프론트를 안 깨뜨리려고).
-    // 요법을 여러 개 등록할 수 있게 되는 2단계에서 응답에 요법 목록을 드러낸다.
-    public static MedicationResult from(Medication medication) {
-        Regimen regimen = medication.getOnlyRegimen();
-        List<ScheduleResult> schedules = new ArrayList<>();
-        for (Schedule schedule : regimen.getSchedules()) {
-            schedules.add(new ScheduleResult(schedule.getId(), schedule.getTimeOfDay()));
+    /**
+     * date: 복용 상태를 판정할 기준 날짜. 서버는 '오늘'을 모르므로 클라이언트가 보낸 날짜를 쓴다.
+     * date 가 없으면 상태를 판정하지 않고 null 로 둔다 — 서버가 '오늘'을 멋대로 정하면 안 되기 때문.
+     * (과도기: 아직 date 를 보내지 않는 프론트가 있어서 date 는 선택값이다)
+     */
+    public static MedicationResult from(Medication medication, LocalDate date) {
+        MedicationStatus status = null;
+        if (date != null) {
+            status = medication.statusOn(date);
         }
-        // 복용 시간 순으로 정렬 (새로 추가된 시간은 목록 끝에 붙어 있을 수 있음)
-        Collections.sort(schedules, new Comparator<ScheduleResult>() {
-            @Override
-            public int compare(ScheduleResult first, ScheduleResult second) {
-                return first.getTimeOfDay().compareTo(second.getTimeOfDay());
-            }
-        });
-
         return new MedicationResult(medication.getId(), medication.getName(), medication.getDosageText(),
-                medication.getMealTiming(), regimen.getStartDate(), regimen.getEndDate(), schedules,
+                medication.getMealTiming(), status,
+                RegimenResult.fromList(medication.getRegimens()),
                 medication.getCreatedAt(), medication.getUpdatedAt());
     }
 
-    public static List<MedicationResult> fromList(List<Medication> medications) {
+    public static List<MedicationResult> fromList(List<Medication> medications, LocalDate date) {
         List<MedicationResult> results = new ArrayList<>();
         for (Medication medication : medications) {
-            results.add(from(medication));
+            results.add(from(medication, date));
         }
         return results;
     }
 
-    // 복용 시간 하나. 복용 체크(PUT /api/dose-logs)에 이 id 를 쓴다.
-    @Getter
-    @RequiredArgsConstructor
-    public static class ScheduleResult {
+    /** 가장 최근에 시작한 요법. 과도기 응답 필드(startDate 등)를 채울 때 쓴다. */
+    public Optional<RegimenResult> getLatestRegimen() {
+        if (regimens.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(regimens.get(regimens.size() - 1));
+    }
 
-        private final Long id;
-        private final LocalTime timeOfDay;
+    // Regimen 을 직접 담아 돌려줘야 할 때 (요법 등록/수정 응답)
+    public static RegimenResult regimenOf(Regimen regimen) {
+        return RegimenResult.from(regimen);
     }
 }

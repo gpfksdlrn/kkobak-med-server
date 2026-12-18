@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 
@@ -88,6 +89,21 @@ public class Regimen {
         this.updatedAt = now;
     }
 
+    /**
+     * 복용 방식과 복용 시간이 맞는지 본다.
+     * 정해진 시간 복용은 시간이 하나 이상 있어야 하고, 필요시 복용(PRN)은 시간이 없어야 한다 —
+     * PRN 은 "필요할 때" 먹는 것이라 예정 시각이라는 개념 자체가 없다.
+     */
+    public static void validateTimes(DosingType dosingType, List<LocalTime> times) {
+        boolean hasTimes = times != null && !times.isEmpty();
+        if (dosingType == DosingType.SCHEDULED && !hasTimes) {
+            throw new BusinessException(ErrorCode.INVALID_DOSING_TIMES);
+        }
+        if (dosingType == DosingType.AS_NEEDED && hasTimes) {
+            throw new BusinessException(ErrorCode.INVALID_DOSING_TIMES);
+        }
+    }
+
     // 종료일이 시작일보다 빠르면 안 된다. 생성/수정 모두에서 쓰므로 public static 으로 둔다.
     public static void validatePeriod(LocalDate startDate, LocalDate endDate) {
         if (endDate != null && endDate.isBefore(startDate)) {
@@ -153,6 +169,15 @@ public class Regimen {
                 schedules.add(new Schedule(this, wantedTime, now));
             }
         }
+
+        // 3) 시간순으로 맞춘다. DB 에서 읽을 때는 @OrderBy 가 해 주지만, 방금 만든 요법은
+        //    넣은 순서 그대로라 요청 순서("20:00", "08:00")가 그대로 응답에 나간다.
+        Collections.sort(schedules, new Comparator<Schedule>() {
+            @Override
+            public int compare(Schedule left, Schedule right) {
+                return left.getTimeOfDay().compareTo(right.getTimeOfDay());
+            }
+        });
 
         this.updatedAt = now;
     }
