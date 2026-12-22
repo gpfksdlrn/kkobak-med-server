@@ -231,16 +231,116 @@ class MedicationApiTest extends ApiTestSupport {
                 .andExpect(jsonPath("$.data.regimens[0].schedules[*].time", contains("08:00")));
     }
 
+    // 약 삭제는 소프트 삭제다. 약 목록에서는 빠지고 지난 약 목록으로 옮겨간다.
     @Test
-    void 약을_삭제하면_다시_조회할_수_없다() throws Exception {
-        Long medicationId = createMedicationAndGetId(myUserId, "타이레놀");
+    void 약을_삭제하면_약_목록에서_빠지고_지난_약_목록에_나온다() throws Exception {
+        Long medicationId = createMedicationWithRegimen(myUserId, "타이레놀", "2026-11-01", null);
 
         mockMvc.perform(delete("/api/medications/" + medicationId).header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").value(nullValue()));
 
-        mockMvc.perform(get("/api/medications/" + medicationId).header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+        mockMvc.perform(get("/api/medications").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+        mockMvc.perform(get("/api/medications/deleted")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(myUserId))
+                        .param("date", "2026-11-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].name").value("타이레놀"))
+                .andExpect(jsonPath("$.data[0].deletedAt").exists())
+                .andExpect(jsonPath("$.data[0].doseLogCount").value(0))
+                // 치운 약도 날짜 기준으로 복용 상태를 따로 판정한다 (복용 중인데 치운 경우가 있다)
+                .andExpect(jsonPath("$.data[0].status").value("ONGOING"));
+    }
+
+    // 잡는 버그: 이미 치운 약을 또 치워서 치운 시각이 덮어써지는 것
+    @Test
+    void 이미_삭제한_약을_다시_삭제하면_404를_응답한다() throws Exception {
+        Long medicationId = createMedicationAndGetId(myUserId, "타이레놀");
+        mockMvc.perform(delete("/api/medications/" + medicationId).header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/medications/" + medicationId).header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MEDICATION_NOT_FOUND"));
+    }
+
+    // 잡는 버그: 같은 이름으로 또 등록되어 복용 기록이 두 갈래로 갈라지는 것
+    @Test
+    void 같은_이름의_약을_또_등록하면_409를_응답한다() throws Exception {
+        createMedicationAndGetId(myUserId, "타이레놀");
+
+        createMedication(myUserId, medicationJson("타이레놀"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MEDICATION_ALREADY_EXISTS"))
+                .andExpect(jsonPath("$.error.message").value("이미 등록했던 약입니다."));
+    }
+
+    // 치운 약도 이름을 센다 — 새로 만들 게 아니라 복구해야 기록이 이어진다
+    @Test
+    void 치운_약과_같은_이름으로_등록해도_409이고_복구하면_다시_쓸_수_있다() throws Exception {
+        Long medicationId = createMedicationWithRegimen(myUserId, "타이레놀", "2026-11-01", null);
+        mockMvc.perform(delete("/api/medications/" + medicationId).header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isOk());
+
+        createMedication(myUserId, medicationJson("타이레놀"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MEDICATION_ALREADY_EXISTS"));
+
+        // 복구하면 같은 id 로 돌아오고, 요법도 그대로 남아 있다
+        mockMvc.perform(post("/api/medications/" + medicationId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(myUserId))
+                        .param("date", "2026-11-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(medicationId))
+                .andExpect(jsonPath("$.data.deletedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.status").value("ONGOING"))
+                .andExpect(jsonPath("$.data.regimens", hasSize(1)));
+
+        mockMvc.perform(get("/api/medications").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].name").value("타이레놀"));
+        mockMvc.perform(get("/api/medications/deleted").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(jsonPath("$.data", hasSize(0)));
+    }
+
+    // 잡는 버그: 치우지도 않은 약에 복구가 먹혀서 updatedAt 만 바뀌는 것
+    @Test
+    void 치우지_않은_약을_복구하면_404를_응답한다() throws Exception {
+        Long medicationId = createMedicationAndGetId(myUserId, "타이레놀");
+
+        mockMvc.perform(post("/api/medications/" + medicationId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MEDICATION_NOT_FOUND"));
+    }
+
+    // 남의 지난 약은 복구할 수 없고, 남의 지난 약 목록도 보이지 않는다
+    @Test
+    void 남의_지난_약은_복구할_수_없고_목록에도_보이지_않는다() throws Exception {
+        Long othersMedicationId = createMedicationAndGetId(otherUserId, "남의약");
+        mockMvc.perform(delete("/api/medications/" + othersMedicationId).header(HttpHeaders.AUTHORIZATION, bearer(otherUserId)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/medications/" + othersMedicationId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MEDICATION_NOT_FOUND"));
+        mockMvc.perform(get("/api/medications/deleted").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(jsonPath("$.data", hasSize(0)));
+    }
+
+    // 잡는 버그: 치운 약에 요법을 더해서, 지난 약인데 복용 일정이 생기는 것
+    @Test
+    void 치운_약에는_요법을_더할_수_없다() throws Exception {
+        Long medicationId = createMedicationAndGetId(myUserId, "타이레놀");
+        mockMvc.perform(delete("/api/medications/" + medicationId).header(HttpHeaders.AUTHORIZATION, bearer(myUserId)))
+                .andExpect(status().isOk());
+
+        createRegimen(myUserId, medicationId, regimenJson("2026-12-01", null, "\"08:00\""))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("MEDICATION_NOT_FOUND"));
     }

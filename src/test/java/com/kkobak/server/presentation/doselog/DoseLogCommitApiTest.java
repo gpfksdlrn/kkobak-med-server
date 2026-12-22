@@ -139,9 +139,10 @@ class DoseLogCommitApiTest extends ApiTestSupport {
         assertThat(countDoseLogs(scheduleId)).isEqualTo(1);
     }
 
-    // 회귀: 약 삭제의 연쇄(CASCADE)가 "그 약의 것만" 지우는지. 다른 사람의 약과 기록이 같이 지워지면 안 된다.
+    // 회귀: 약을 치워도 복용 기록은 남아야 한다 (소프트 삭제). 예전에는 CASCADE 로 기록까지 지워졌다.
+    // 커밋까지 가는 테스트라, 트랜잭션 롤백에 가려지지 않고 DB 에 실제로 남는지까지 본다.
     @Test
-    void 약을_삭제하면_그_약의_복용_기록만_지워지고_다른_사람의_기록은_남는다() throws Exception {
+    void 약을_치워도_복용_기록은_DB에_남고_다른_사람의_기록도_그대로다() throws Exception {
         Long firstScheduleId = createMedicationAndGetScheduleId(firstUserId, "첫째의약");
         Long secondScheduleId = createMedicationAndGetScheduleId(secondUserId, "둘째의약");
         assertThat(checkDose(firstUserId, firstScheduleId, "2026-11-15").getResponse().getStatus()).isEqualTo(200);
@@ -154,9 +155,12 @@ class DoseLogCommitApiTest extends ApiTestSupport {
         mockMvc.perform(delete("/api/medications/" + firstMedicationId).header(HttpHeaders.AUTHORIZATION, bearer(firstUserId)))
                 .andExpect(status().isOk());
 
-        assertThat(countDoseLogs(firstScheduleId)).isZero();
+        // 약 행도 복용 시간도 복용 기록도 그대로다. 치운 시각만 남는다.
+        assertThat(countDoseLogs(firstScheduleId)).isEqualTo(1);
         assertThat(countDoseLogs(secondScheduleId)).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("select count(*) from schedules where id = ?", Integer.class,
-                secondScheduleId)).isEqualTo(1);
+                firstScheduleId)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("select deleted_at from medications where id = ?", Instant.class,
+                firstMedicationId)).as("치운 시각").isNotNull();
     }
 }

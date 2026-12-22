@@ -29,6 +29,10 @@ public class RegimenService {
 
     // 약에 새 요법을 더한다. 기존 요법은 그대로 둔다 (덮어쓰지 않는다).
     public Regimen create(Medication medication, RegimenCommand command) {
+        // 치운 약에는 요법을 더할 수 없다. 다시 먹기 시작한다면 먼저 복구해야 한다.
+        if (medication.isDeleted()) {
+            throw new BusinessException(ErrorCode.MEDICATION_NOT_FOUND);
+        }
         Regimen.validateTimes(command.getDosingType(), command.getTimes());
         Instant now = clock.instant();
         Regimen regimen = medication.addRegimen(command.getDosingType(),

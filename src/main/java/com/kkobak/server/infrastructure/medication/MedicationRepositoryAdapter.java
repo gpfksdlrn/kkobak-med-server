@@ -1,6 +1,5 @@
 package com.kkobak.server.infrastructure.medication;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,8 +33,13 @@ public class MedicationRepositoryAdapter implements MedicationRepository {
     }
 
     @Override
-    public List<Medication> findActiveByUserIdAndDate(Long userId, LocalDate date) {
-        return medicationJpaRepository.findActive(userId, date);
+    public List<Medication> findAllDeletedByUserId(Long userId) {
+        return medicationJpaRepository.findAllDeletedWithRegimensByUserId(userId);
+    }
+
+    @Override
+    public Optional<Medication> findByUserIdAndName(Long userId, String name) {
+        return medicationJpaRepository.findByUserIdAndName(userId, name);
     }
 
     @Override
@@ -51,11 +55,6 @@ public class MedicationRepositoryAdapter implements MedicationRepository {
     @Override
     public Optional<Regimen> findRegimenByScheduleId(Long scheduleId) {
         return medicationJpaRepository.findRegimenByScheduleId(scheduleId);
-    }
-
-    @Override
-    public void delete(Medication medication) {
-        medicationJpaRepository.delete(medication);
     }
 
     @Override

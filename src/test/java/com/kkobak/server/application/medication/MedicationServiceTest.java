@@ -112,7 +112,51 @@ class MedicationServiceTest {
         when(medicationRepository.findById(10L)).thenReturn(Optional.of(othersMedication));
 
         assertThatThrownBy(() -> medicationService.delete(scopeOf(OWNER_ID), 10L)).isInstanceOf(BusinessException.class);
-        verify(medicationRepository, never()).delete(any(Medication.class));
+        assertThat(othersMedication.isDeleted()).isFalse();
+    }
+
+    // 잡는 버그: 같은 이름으로 또 등록되어 복용 기록이 두 갈래로 갈라지는 것
+    @Test
+    void 같은_이름의_약이_이미_있으면_등록할_수_없다() {
+        when(medicationRepository.findByUserIdAndName(OWNER_ID, "타이레놀"))
+                .thenReturn(Optional.of(medicationOf(OWNER_ID, "타이레놀")));
+
+        assertThatThrownBy(() -> medicationService.create(scopeOf(OWNER_ID), null, createCommand("타이레놀")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDICATION_ALREADY_EXISTS);
+        verify(medicationRepository, never()).save(any(Medication.class));
+    }
+
+    // 잡는 버그: 이미 치운 약을 또 치워서, 치운 시각이 덮어써지고 지난 약 목록 순서가 뒤바뀌는 것
+    @Test
+    void 이미_치운_약을_또_삭제하면_없는_약으로_응답한다() {
+        Medication medication = medicationOf(OWNER_ID, "타이레놀");
+        medication.softDelete(NOW);
+        when(medicationRepository.findById(10L)).thenReturn(Optional.of(medication));
+
+        assertThatThrownBy(() -> medicationService.delete(scopeOf(OWNER_ID), 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDICATION_NOT_FOUND);
+    }
+
+    // 잡는 버그: 치우지도 않은 약에 복구를 걸어 updatedAt 만 바뀌는 것
+    @Test
+    void 치우지_않은_약은_복구_대상이_아니다() {
+        Medication medication = medicationOf(OWNER_ID, "타이레놀");
+        when(medicationRepository.findById(10L)).thenReturn(Optional.of(medication));
+
+        assertThatThrownBy(() -> medicationService.restore(scopeOf(OWNER_ID), 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDICATION_NOT_FOUND);
+    }
+
+    @Test
+    void 치운_약을_복구하면_다시_목록에_나온다() {
+        Medication medication = medicationOf(OWNER_ID, "타이레놀");
+        medication.softDelete(NOW);
+        when(medicationRepository.findById(10L)).thenReturn(Optional.of(medication));
+
+        assertThat(medicationService.restore(scopeOf(OWNER_ID), 10L).isDeleted()).isFalse();
     }
 
     // 11월 한 달짜리 요법을 가진 약을 만들어, 복용 시간으로 약과 요법을 둘 다 찾을 수 있게 가짜 저장소를 맞춘다

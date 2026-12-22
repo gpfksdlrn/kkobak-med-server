@@ -47,6 +47,13 @@ public interface MedicationApiSpec {
             + "\"schedules\": [{\"id\": 2, \"time\": \"08:00\"}], "
             + "\"createdAt\": \"2026-11-01T13:47:42.768Z\", \"updatedAt\": \"2026-11-01T13:47:42.768Z\"}], \"error\": null}";
 
+    String DELETED_LIST_EXAMPLE = "{\"success\": true, \"data\": [{\"id\": 3, \"name\": \"감기약\", \"dosageText\": \"1정\", "
+            + "\"mealTiming\": \"AFTER_MEAL\", \"status\": \"FINISHED\", \"doseLogCount\": 18, "
+            + "\"deletedAt\": \"2026-12-20T05:11:03.120Z\", \"regimens\": []}], \"error\": null}";
+
+    String ALREADY_EXISTS_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"MEDICATION_ALREADY_EXISTS\", "
+            + "\"message\": \"이미 등록했던 약입니다.\"}}";
+
     String DELETE_EXAMPLE = "{\"success\": true, \"data\": null, \"error\": null}";
 
     String NOT_FOUND_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"MEDICATION_NOT_FOUND\", "
@@ -77,6 +84,19 @@ public interface MedicationApiSpec {
             @Parameter(description = "약 id", example = "1") Long medicationId,
             @Parameter(description = DATE_DESCRIPTION, example = "2026-12-08") LocalDate date);
 
+    @Operation(summary = "지난 약 목록",
+            description = "목록에서 치운 약을 최근에 치운 순으로 조회합니다. 복구 화면에서 씁니다.\n\n"
+                    + "doseLogCount 는 그 약에 남아 있는 복용 기록 개수입니다 — 복구하면 그 기록이 그대로 이어집니다. "
+                    + "복용 상태(status)는 치운 약도 날짜 기준으로 따로 판정합니다 (복용 중인데 치운 경우가 있습니다).")
+    @ApiResponse(responseCode = "200", description = "성공",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = DELETED_LIST_EXAMPLE)))
+    @ApiResponse(responseCode = "401", description = "Access Token 없음/만료/위조",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE)))
+    com.kkobak.server.global.response.ApiResponse<List<MedicationResponse>> getDeletedMedications(
+            @Parameter(hidden = true) Long userId,
+            @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId,
+            @Parameter(description = DATE_DESCRIPTION, example = "2026-12-22") LocalDate date);
+
     @Operation(summary = "약 등록",
             description = "약과 복용 시간을 함께 등록합니다. times 는 \"HH:mm\" 형식이고 1개 이상 필요합니다. "
                     + "mealTiming: BEFORE_MEAL(식전), AFTER_MEAL(식후), EMPTY_STOMACH(공복), NONE(상관없음).",
@@ -84,8 +104,10 @@ public interface MedicationApiSpec {
                     content = @Content(mediaType = "application/json", examples = @ExampleObject(value = REQUEST_EXAMPLE))))
     @ApiResponse(responseCode = "201", description = "등록 성공",
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = MEDICATION_EXAMPLE)))
-    @ApiResponse(responseCode = "400", description = "입력값 오류: 이름 비어 있음, 복용 시간 없음, 형식 오류 등은 INVALID_INPUT, 종료일 < 시작일은 INVALID_MEDICATION_PERIOD",
+    @ApiResponse(responseCode = "400", description = "입력값 오류: 이름 비어 있음, 형식 오류 등 (INVALID_INPUT)",
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = INVALID_INPUT_EXAMPLE)))
+    @ApiResponse(responseCode = "409", description = "같은 이름의 약이 이미 있음 (지난 약으로 치워 둔 것 포함). 복구를 권한다",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = ALREADY_EXISTS_EXAMPLE)))
     com.kkobak.server.global.response.ApiResponse<MedicationResponse> createMedication(
             @Parameter(hidden = true) Long userId,
             @Parameter(description = PATIENT_ID_DESCRIPTION, example = "7") Long patientId,
@@ -109,7 +131,11 @@ public interface MedicationApiSpec {
             @Parameter(description = DATE_DESCRIPTION, example = "2026-12-08") LocalDate date,
             MedicationRequest request);
 
-    @Operation(summary = "약 삭제", description = "약을 삭제합니다. 복용 시간과 복용 기록도 함께 삭제됩니다.")
+    @Operation(summary = "약 삭제",
+            description = "약을 목록에서 치웁니다. 행을 지우지 않고 '치운 시각'만 남기므로 "
+                    + "복용 요법·복용 시간·지난 복용 기록은 모두 그대로 남습니다.\n\n"
+                    + "치운 약은 약 목록과 오늘 복용 일정에서 빠지고, 지난 복용 기록에는 계속 보입니다. "
+                    + "지난 약 목록에서 복구할 수 있습니다. 이미 치운 약은 없는 약과 똑같이 404 입니다.")
     @ApiResponse(responseCode = "200", description = "삭제 성공",
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = DELETE_EXAMPLE)))
     @ApiResponse(responseCode = "404", description = "없는 약 또는 남의 약",
@@ -117,6 +143,19 @@ public interface MedicationApiSpec {
     com.kkobak.server.global.response.ApiResponse<Void> deleteMedication(
             @Parameter(hidden = true) Long userId,
             @Parameter(description = "약 id", example = "1") Long medicationId);
+
+    @Operation(summary = "지난 약 복구",
+            description = "치운 약을 다시 약 목록으로 되돌립니다. 약 id 가 그대로라 예전 복용 기록이 그대로 이어집니다.\n\n"
+                    + "복용 요법은 새로 만들지 않습니다 — 다시 복용을 시작한다면 요법을 따로 등록해야 합니다. "
+                    + "치우지 않은 약은 복구 대상이 아니므로 404 입니다.")
+    @ApiResponse(responseCode = "200", description = "복구 성공",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = MEDICATION_EXAMPLE)))
+    @ApiResponse(responseCode = "404", description = "없는 약, 남의 약, 또는 치우지 않은 약",
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(value = NOT_FOUND_EXAMPLE)))
+    com.kkobak.server.global.response.ApiResponse<MedicationResponse> restoreMedication(
+            @Parameter(hidden = true) Long userId,
+            @Parameter(description = "복구할 약 id", example = "3") Long medicationId,
+            @Parameter(description = DATE_DESCRIPTION, example = "2026-12-22") LocalDate date);
 
     @Operation(summary = "복약 요법 등록",
             description = "이 약에 새 복용 요법을 더합니다. 기존 요법은 그대로 남습니다 — 같은 약을 다시 복용할 때 "

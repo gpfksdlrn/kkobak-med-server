@@ -27,6 +27,10 @@ public class MedicationResult {
     private final List<RegimenResult> regimens;
     private final Instant createdAt;
     private final Instant updatedAt;
+    // 목록에서 치운 시각. 안 치운 약은 null.
+    private final Instant deletedAt;
+    // 지난 약 목록에서만 채운다 (그 밖에는 null) — 복구할지 판단하라고 보여주는 복용 기록 개수
+    private final Long doseLogCount;
 
     /**
      * date: 복용 상태를 판정할 기준 날짜. 서버는 '오늘'을 모르므로 클라이언트가 보낸 날짜를 쓴다.
@@ -34,6 +38,11 @@ public class MedicationResult {
      * (과도기: 아직 date 를 보내지 않는 프론트가 있어서 date 는 선택값이다)
      */
     public static MedicationResult from(Medication medication, LocalDate date) {
+        return from(medication, date, null);
+    }
+
+    // doseLogCount: 지난 약 목록에서만 넘긴다. 그 밖에는 null 이다.
+    public static MedicationResult from(Medication medication, LocalDate date, Long doseLogCount) {
         MedicationStatus status = null;
         if (date != null) {
             status = medication.statusOn(date);
@@ -41,7 +50,8 @@ public class MedicationResult {
         return new MedicationResult(medication.getId(), medication.getName(), medication.getDosageText(),
                 medication.getMealTiming(), status,
                 RegimenResult.fromList(medication.getRegimens()),
-                medication.getCreatedAt(), medication.getUpdatedAt());
+                medication.getCreatedAt(), medication.getUpdatedAt(),
+                medication.getDeletedAt(), doseLogCount);
     }
 
     public static List<MedicationResult> fromList(List<Medication> medications, LocalDate date) {

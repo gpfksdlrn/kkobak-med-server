@@ -3,6 +3,7 @@ package com.kkobak.server.domain.doselog;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface DoseLogRepository {
@@ -34,4 +35,10 @@ public interface DoseLogRepository {
      * 복용 시간이 없는 필요시 복용(PRN)이 앞쪽에 안 잡히기 때문이다.
      */
     List<DailyDose> findDailyDoses(Long userId, LocalDate date);
+
+    /**
+     * 약 id 별 복용 기록 개수. 지난 약 목록에서 "복용 기록 N건"을 보여줘, 복구할지 판단하게 한다.
+     * 기록이 하나도 없는 약은 결과에 들어 있지 않다 (0 은 돌려주지 않는다).
+     */
+    Map<Long, Long> countByMedicationIds(List<Long> medicationIds);
 }

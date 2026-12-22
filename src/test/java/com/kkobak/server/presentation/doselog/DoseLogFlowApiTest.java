@@ -234,8 +234,9 @@ class DoseLogFlowApiTest extends ApiTestSupport {
         checkDose(myUserId, newScheduleIds.get(0).longValue(), "2026-11-15").andExpect(status().isOk());
     }
 
+    // 이 기능의 핵심 흐름: 약을 치우면 오늘 할 일에서는 빠지지만 지난 복용 기록에는 남는다.
     @Test
-    void 약을_삭제하면_그_약의_복용_기록도_조회되지_않는다() throws Exception {
+    void 약을_치우면_오늘_할_일에서_빠지고_지난_복용_기록에는_남는다() throws Exception {
         Long medicationId = createMedication(myUserId, "2026-11-01", null, "\"08:00\"");
         Long scheduleId = scheduleIdAt(myUserId, "2026-11-15", "08:00");
         checkDose(myUserId, scheduleId, "2026-11-15").andExpect(status().isOk());
@@ -245,8 +246,18 @@ class DoseLogFlowApiTest extends ApiTestSupport {
                 .andExpect(status().isOk());
         flushAndClear();
 
+        // 복용 기록은 남는다 (치운 약의 과거 기록은 보존)
         mockMvc.perform(get("/api/dose-logs").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)).param("date", "2026-11-15"))
-                .andExpect(jsonPath("$.data", hasSize(0)));
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].scheduleId").value(scheduleId));
+        // 그날 복용 현황에도 기록은 남지만, 치웠으므로 더 체크할 수는 없다
+        mockMvc.perform(get("/api/dose-logs/daily").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)).param("date", "2026-11-15"))
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].takenAt").exists());
         checkDose(myUserId, scheduleId, "2026-11-15").andExpect(status().isNotFound());
+
+        // 아직 체크하지 않은 날짜에는 예정 자체가 뜨지 않는다
+        mockMvc.perform(get("/api/dose-logs/daily").header(HttpHeaders.AUTHORIZATION, bearer(myUserId)).param("date", "2026-11-16"))
+                .andExpect(jsonPath("$.data", hasSize(0)));
     }
 }

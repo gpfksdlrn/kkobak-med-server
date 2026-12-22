@@ -3,7 +3,9 @@ package com.kkobak.server.infrastructure.doselog;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
@@ -46,6 +48,21 @@ public class DoseLogRepositoryAdapter implements DoseLogRepository {
     @Override
     public List<DoseLog> findAllByUserIdAndDate(Long userId, LocalDate date) {
         return doseLogJpaRepository.findAllByUserIdAndDate(userId, date);
+    }
+
+    @Override
+    public Map<Long, Long> countByMedicationIds(List<Long> medicationIds) {
+        Map<Long, Long> counts = new HashMap<>();
+        if (medicationIds.isEmpty()) {
+            // in () 는 SQL 문법 오류다. 빈 목록이면 물어볼 것도 없다.
+            return counts;
+        }
+        for (Object[] row : doseLogJpaRepository.countByMedicationIds(medicationIds)) {
+            Long medicationId = (Long) row[0];
+            Long count = (Long) row[1];
+            counts.put(medicationId, count);
+        }
+        return counts;
     }
 
     @Override
