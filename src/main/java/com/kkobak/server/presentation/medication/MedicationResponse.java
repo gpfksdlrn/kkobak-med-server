@@ -33,6 +33,10 @@ public class MedicationResponse {
     private final List<RegimenResponse> regimens;
     private final Instant createdAt;
     private final Instant updatedAt;
+    // 목록에서 치운 시각. 안 치운 약은 null.
+    private final Instant deletedAt;
+    // 지난 약 목록에서만 채운다 (그 밖에는 null)
+    private final Long doseLogCount;
 
     // 아래 셋은 과도기 필드 (가장 최근 요법에서 꺼낸 값). 요법이 없으면 null / 빈 배열이다.
     private final LocalDate startDate;
@@ -53,7 +57,8 @@ public class MedicationResponse {
 
         return new MedicationResponse(result.getId(), result.getName(), result.getDosageText(),
                 result.getMealTiming(), result.getStatus(), RegimenResponse.fromList(result.getRegimens()),
-                result.getCreatedAt(), result.getUpdatedAt(), startDate, endDate, schedules);
+                result.getCreatedAt(), result.getUpdatedAt(), result.getDeletedAt(), result.getDoseLogCount(),
+                startDate, endDate, schedules);
     }
 
     public static List<MedicationResponse> fromList(List<MedicationResult> results) {

@@ -58,6 +58,11 @@ public class Medication {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    // 목록에서 치운 시각. null 이면 안 치운 약이다.
+    // 행을 진짜로 지우지 않는 이유: FK 가 전부 CASCADE 라 복용 기록까지 함께 사라진다.
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "medication", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("startDate ASC, id ASC")
@@ -77,6 +82,22 @@ public class Medication {
         this.name = name;
         this.dosageText = dosageText;
         this.mealTiming = mealTiming;
+        this.updatedAt = now;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    // 목록에서 치운다. 요법·복용 시간·복용 기록은 그대로 남는다.
+    public void softDelete(Instant now) {
+        this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
+    // 지난 약에서 되살린다. id 가 그대로라 예전 복용 기록이 그대로 이어진다.
+    public void restore(Instant now) {
+        this.deletedAt = null;
         this.updatedAt = now;
     }
 

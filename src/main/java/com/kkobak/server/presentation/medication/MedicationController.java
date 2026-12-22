@@ -48,6 +48,16 @@ public class MedicationController implements MedicationApiSpec {
     }
 
 
+    // 지난 약 (목록에서 치운 약). 복구 화면에서 쓴다.
+    @Override
+    @GetMapping("/deleted")
+    public ApiResponse<List<MedicationResponse>> getDeletedMedications(@LoginUserId Long userId,
+                                                                       @RequestParam(required = false) Long patientId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        List<MedicationResult> results = medicationFacade.getDeletedMedications(userId, patientId, date);
+        return ApiResponse.success(MedicationResponse.fromList(results));
+    }
+
     @Override
     @GetMapping("/{medicationId}")
     public ApiResponse<MedicationResponse> getMedication(@LoginUserId Long userId,
@@ -87,6 +97,16 @@ public class MedicationController implements MedicationApiSpec {
                                                       @Valid @RequestBody RegimenRequest request) {
         return ApiResponse.success(RegimenResponse.from(
                 medicationFacade.createRegimen(userId, medicationId, request.toCommand())));
+    }
+
+    // 지난 약을 되살린다
+    @Override
+    @PostMapping("/{medicationId}/restore")
+    public ApiResponse<MedicationResponse> restoreMedication(@LoginUserId Long userId,
+                                                             @PathVariable Long medicationId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        MedicationResult result = medicationFacade.restoreMedication(userId, medicationId, date);
+        return ApiResponse.success(MedicationResponse.from(result));
     }
 
     @Override
