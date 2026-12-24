@@ -27,11 +27,13 @@ public class DailyDoseResult {
     private final Instant takenAt;
     private final Long checkedBy;
     private final Long doseLogId;
+    /** 그 약을 내 약 목록에서 제거했는가. 제거한 약은 오늘 할 일에 뜨면 안 된다. */
+    private final boolean medicationRemoved;
 
     public static DailyDoseResult from(DailyDose dose) {
         return new DailyDoseResult(dose.getRegimenId(), dose.getScheduleId(), dose.getMedicationName(),
                 dose.getDosageText(), dose.getMealTiming(), dose.getDosingType(), dose.getTimeOfDay(),
-                dose.getTakenAt(), dose.getCheckedBy(), dose.getDoseLogId());
+                dose.getTakenAt(), dose.getCheckedBy(), dose.getDoseLogId(), dose.isMedicationRemoved());
     }
 
     public static List<DailyDoseResult> fromList(List<DailyDose> doses) {

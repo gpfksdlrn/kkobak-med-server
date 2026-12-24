@@ -34,8 +34,19 @@ public class DailyDose {
     private final Long checkedBy;
     /** 복용 기록 id. 기록이 아직 없으면 비어 있다. */
     private final Long doseLogId;
+    /**
+     * 그 약을 내 약 목록에서 제거한 시각. 안 제거했으면 비어 있다.
+     *
+     * 제거한 약의 지난 복용 기록은 남지만 오늘 할 일에는 뜨면 안 된다. 그 둘을 한 응답으로
+     * 내보내므로, 어느 칸이 제거한 약의 것인지 클라이언트가 가릴 수 있어야 한다.
+     */
+    private final Instant medicationDeletedAt;
 
     public boolean isTaken() {
         return takenAt != null;
+    }
+
+    public boolean isMedicationRemoved() {
+        return medicationDeletedAt != null;
     }
 }

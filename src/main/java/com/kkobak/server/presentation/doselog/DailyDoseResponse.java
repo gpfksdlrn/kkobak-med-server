@@ -29,6 +29,7 @@ public class DailyDoseResponse {
     private final Instant takenAt;      // 아직 안 먹었으면 null
     private final Long checkedBy;
     private final Long doseLogId;       // 기록이 아직 없으면 null
+    private final boolean medicationRemoved; // 내 약 목록에서 제거한 약의 기록이면 true
 
     public static DailyDoseResponse from(DailyDoseResult result) {
         String time = null;
@@ -37,7 +38,8 @@ public class DailyDoseResponse {
         }
         return new DailyDoseResponse(result.getRegimenId(), result.getScheduleId(), result.getMedicationName(),
                 result.getDosageText(), result.getMealTiming(), result.getDosingType(), time,
-                result.getTakenAt(), result.getCheckedBy(), result.getDoseLogId());
+                result.getTakenAt(), result.getCheckedBy(), result.getDoseLogId(),
+                result.isMedicationRemoved());
     }
 
     public static List<DailyDoseResponse> fromList(List<DailyDoseResult> results) {

@@ -29,7 +29,7 @@ interface DoseLogJpaRepository extends JpaRepository<DoseLog, Long> {
     // (1) 그 날짜에 복용 기간인 요법의 복용 시간들. 기록이 아직 없어도 나와야 하므로 left join 이다.
     @Query("select new com.kkobak.server.domain.doselog.DailyDose("
             + "r.id, s.id, m.name, m.dosageText, m.mealTiming, r.dosingType, s.timeOfDay, "
-            + "d.takenAt, d.checkedBy, d.id) "
+            + "d.takenAt, d.checkedBy, d.id, m.deletedAt) "
             + "from Schedule s join s.regimen r join r.medication m "
             + "left join DoseLog d on d.scheduleId = s.id and d.scheduledDate = :date "
             + "where m.userId = :userId and m.deletedAt is null and r.startDate <= :date "
@@ -43,7 +43,7 @@ interface DoseLogJpaRepository extends JpaRepository<DoseLog, Long> {
     //     "오늘 할 일에서는 빼고 과거 기록에는 남긴다" 가 (1)과 (2)의 필터 차이로 이루어진다.
     @Query("select new com.kkobak.server.domain.doselog.DailyDose("
             + "r.id, d.scheduleId, m.name, m.dosageText, m.mealTiming, r.dosingType, s.timeOfDay, "
-            + "d.takenAt, d.checkedBy, d.id) "
+            + "d.takenAt, d.checkedBy, d.id, m.deletedAt) "
             + "from DoseLog d join Regimen r on r.id = d.regimenId join r.medication m "
             + "left join Schedule s on s.id = d.scheduleId "
             + "where m.userId = :userId and d.scheduledDate = :date "
