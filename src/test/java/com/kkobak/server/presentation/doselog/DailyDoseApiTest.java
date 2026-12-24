@@ -3,6 +3,7 @@ package com.kkobak.server.presentation.doselog;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,6 +88,48 @@ class DailyDoseApiTest extends ApiTestSupport {
                 .header(HttpHeaders.AUTHORIZATION, bearer(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
+    }
+
+    private ResultActions removeMedication(Long userId, Long medicationId) throws Exception {
+        return mockMvc.perform(delete("/api/medications/" + medicationId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(userId)));
+    }
+
+    /**
+     * B2 의 핵심을 한 응답에서 확인한다.
+     * 잡는 버그: 약을 제거했는데 (1) 오늘 예정이 계속 뜨거나, (2) 이미 남긴 기록까지 사라지는 것.
+     */
+    @Test
+    void 제거한_약은_예정이_사라지고_남긴_기록만_medicationRemoved로_나온다() throws Exception {
+        Regimen regimen = saveRegimen(myUserId, "감기약", LocalDate.of(2026, 11, 1), null,
+                LocalTime.of(8, 0), LocalTime.of(20, 0));
+        Long morningScheduleId = regimen.getSchedules().get(0).getId();
+        Long medicationId = regimen.getMedication().getId();
+        checkDose(myUserId, morningScheduleId, "2026-11-15").andExpect(status().isOk());
+
+        removeMedication(myUserId, medicationId).andExpect(status().isOk());
+
+        // 08:00 은 먹은 기록이 있어서 남고, 20:00 은 예정뿐이라 사라진다
+        getDaily(myUserId, "2026-11-15")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(hasSize(1)))
+                .andExpect(jsonPath("$.data[0].time").value("08:00"))
+                .andExpect(jsonPath("$.data[0].takenAt").exists())
+                .andExpect(jsonPath("$.data[0].medicationRemoved").value(true));
+
+        // 아직 아무것도 안 찍은 날짜는 통째로 비어 있다
+        getDaily(myUserId, "2026-11-16")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(hasSize(0)));
+    }
+
+    // 제거하지 않은 약은 medicationRemoved 가 false 다 (기본값이 true 로 뒤집히면 홈이 통째로 빈다)
+    @Test
+    void 제거하지_않은_약은_medicationRemoved가_false다() throws Exception {
+        saveRegimen(myUserId, "혈압약", LocalDate.of(2026, 11, 1), null, LocalTime.of(8, 0));
+
+        getDaily(myUserId, "2026-11-15")
+                .andExpect(jsonPath("$.data[0].medicationRemoved").value(false));
     }
 
     // 잡는 버그: 아직 안 먹은 복용 시간이 응답에서 빠지는 것 (화면에 '오늘 할 일'이 안 보인다)

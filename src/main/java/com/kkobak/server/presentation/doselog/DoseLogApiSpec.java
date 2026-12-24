@@ -33,10 +33,12 @@ public interface DoseLogApiSpec {
     String DAILY_DOSE_LIST_EXAMPLE = "{\"success\": true, \"data\": ["
             + "{\"regimenId\": 3, \"scheduleId\": 2, \"medicationName\": \"혈압약\", \"dosageText\": \"1정\", "
             + "\"mealTiming\": \"AFTER_MEAL\", \"dosingType\": \"SCHEDULED\", \"time\": \"08:00\", "
-            + "\"takenAt\": \"2026-11-01T08:05:00Z\", \"checkedBy\": 5, \"doseLogId\": 1}, "
+            + "\"takenAt\": \"2026-11-01T08:05:00Z\", \"checkedBy\": 5, \"doseLogId\": 1, "
+            + "\"medicationRemoved\": false}, "
             + "{\"regimenId\": 3, \"scheduleId\": 4, \"medicationName\": \"혈압약\", \"dosageText\": \"1정\", "
             + "\"mealTiming\": \"AFTER_MEAL\", \"dosingType\": \"SCHEDULED\", \"time\": \"20:00\", "
-            + "\"takenAt\": null, \"checkedBy\": null, \"doseLogId\": null}], \"error\": null}";
+            + "\"takenAt\": null, \"checkedBy\": null, \"doseLogId\": null, "
+            + "\"medicationRemoved\": false}], \"error\": null}";
 
     String SCHEDULE_NOT_FOUND_EXAMPLE = "{\"success\": false, \"data\": null, \"error\": {\"code\": \"SCHEDULE_NOT_FOUND\", "
             + "\"message\": \"복용 시간을 찾을 수 없습니다.\"}}";
@@ -61,7 +63,11 @@ public interface DoseLogApiSpec {
                     + "(2) 그 날짜의 복용 기록들 — 요법 기간이 바뀌어 (1)에 안 잡히는 기록과, 복용 시간이 없는 필요시 복용(PRN)을 "
                     + "건지기 위해서입니다. 덕분에 기간을 수정해도 과거 기록이 사라지지 않습니다.\n\n"
                     + "복용 상태(예정/완료/놓침)는 담지 않습니다. '지금 몇 시인가'에 따라 달라져서 클라이언트가 takenAt 과 "
-                    + "현재 시각으로 계산합니다.")
+                    + "현재 시각으로 계산합니다.\n\n"
+                    + "medicationRemoved 는 그 약을 내 약 목록에서 제거했는지입니다. 제거한 약은 (1)에 잡히지 않아 "
+                    + "앞으로의 예정은 사라지지만, 이미 남긴 기록은 (2)로 계속 나옵니다. 오늘 할 일 화면에서는 이 칸을 "
+                    + "빼고, 지난 기록 화면에서는 '제거한 약'으로 보여주면 됩니다. 제거한 약은 복용 체크와 체크 취소가 "
+                    + "404 SCHEDULE_NOT_FOUND 로 막힙니다.")
     @ApiResponse(responseCode = "200", description = "성공 (그날 먹을 약이 없으면 빈 배열)",
             content = @Content(mediaType = "application/json", examples = @ExampleObject(value = DAILY_DOSE_LIST_EXAMPLE)))
     com.kkobak.server.global.response.ApiResponse<List<DailyDoseResponse>> getDailyDoses(
